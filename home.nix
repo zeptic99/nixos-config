@@ -3,12 +3,14 @@
 {
   imports = [
     ./modules/dual-gpu-home.nix
+    ./modules/tmux-home.nix
     ./modules/zen-home.nix
     ./modules/nvim-home.nix
     ./modules/git-home.nix
     ./modules/cursor-home.nix
     ./modules/kdeconnect-home.nix
     ./modules/rofi-home.nix
+    ./modules/productivity-home.nix
   ];
 
   home.username = "zeptic";
