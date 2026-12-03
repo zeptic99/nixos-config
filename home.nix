@@ -8,6 +8,7 @@
     ./modules/git-home.nix
     ./modules/cursor-home.nix
     ./modules/kdeconnect-home.nix
+    ./modules/rofi-home.nix
   ];
 
   home.username = "zeptic";
