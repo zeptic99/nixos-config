@@ -2,7 +2,7 @@
   description = "My First NixOS Flake";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixos-unstable&shallow=1";
     home-manager = {
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -27,7 +27,7 @@
             nixpkgs.overlays = [ nix-cachyos-kernel.overlays.pinned ];
           }
           ./hardware-configuration.nix
-          ./configuration.nix
+          ./configuration.nix ./nix-speed.nix
           home-manager.nixosModules.home-manager
           {
             home-manager.useGlobalPkgs = true;
