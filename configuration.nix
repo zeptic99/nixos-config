@@ -15,6 +15,7 @@
     ./modules/cachyos-gaming.nix
     ./modules/kdeconnect.nix
     ./modules/steam.nix
+    ./modules/vr.nix
   ];
 
   # Bootloader setup
