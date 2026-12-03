@@ -74,7 +74,7 @@ hl.config({
 -- ENVIRONMENT VARIABLES
 -- =============================================================================
 hl.env("GDK_SCALE", 2)
-hl.env("XCURSOR_THEME", "Fuchsia")
+hl.env("XCURSOR_THEME", "Fuchsia-Pop")
 hl.env("XCURSOR_SIZE", 32)
 
 -- =============================================================================
