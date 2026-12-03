@@ -7,6 +7,7 @@
     ./modules/nvim-home.nix
     ./modules/git-home.nix
     ./modules/cursor-home.nix
+    ./modules/kdeconnect-home.nix
   ];
 
   home.username = "zeptic";

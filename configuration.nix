@@ -13,6 +13,7 @@
     ./modules/dual-gpu.nix
     ./modules/fonts.nix
     ./modules/cachyos-gaming.nix
+    ./modules/kdeconnect.nix
   ];
 
   # Bootloader setup

@@ -377,6 +377,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("[workspace 2 silent] foot -e nvim")
     hl.exec_cmd("[workspace 3 silent] zen-beta")
     hl.exec_cmd("systemctl --user start plasma-polkit-agent")
+    hl.exec_cmd("systemctl --user start kdeconnect")
     hl.exec_cmd('[workspace 1 silent] foot -e tmux new-session -A -s main zsh -c "fastfetch; exec zsh"')
 end)
 
