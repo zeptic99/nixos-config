@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p "$HOME/.config/hypr" "$HOME/.cache"
+
+command -v notify-send >/dev/null 2>&1 && \
+  notify-send "Mining Mode (RX 9070 XT)" "Switching Hyprland to iGPU & locking 9070 XT to pearl-miner..." || true
+
+cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
+export AQ_DRM_DEVICES=/dev/dri/igpu
+export MESA_VK_DEVICE_SELECT="1002:164e"
+export MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+export DRI_PRIME="pci-0000_13_00_0"
+ENV
+
+pkill -x sunshine 2>/dev/null || true
+touch "$HOME/.cache/mining-mode-active"
+touch "$HOME/.cache/hypr-switch-pending"
+
+# Optional bonus (after basic toggle works):
+# lact cli profile set Mining || true
+# ddcutil setvcp 60 0x0f || true   # Switch 321URX to DP (iGPU) once HDMI 2.1 cable arrives
+
+LIVE_SIG="$(systemctl --user show-environment | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p' || true)"
+[ -n "$LIVE_SIG" ] && export HYPRLAND_INSTANCE_SIGNATURE="$LIVE_SIG"
+
+hyprctl dispatch 'hl.dsp.exit()'

@@ -1,0 +1,34 @@
+{ config, pkgs, ... }:
+
+{
+  imports = [
+    ./modules/dual-gpu-home.nix
+    ./modules/zen-home.nix
+    ./modules/nvim-home.nix
+    ./modules/git-home.nix
+    ./modules/cursor-home.nix
+  ];
+
+  home.username = "zeptic";
+  home.homeDirectory = "/home/zeptic";
+  home.stateVersion = "26.11";
+
+  home.packages = with pkgs; [
+    fastfetch
+    pipewire.jack
+  ];
+
+  xdg.configFile = {
+    "hypr/hyprland.lua".source = ./dotfiles/hypr/hyprland.lua;
+    "foot" = {
+      source = ./dotfiles/foot;
+      recursive = true;
+    };
+    "fastfetch" = {
+      source = ./dotfiles/fastfetch;
+      recursive = true;
+    };
+  };
+
+  programs.home-manager.enable = true;
+}
