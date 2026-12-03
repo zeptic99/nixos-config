@@ -1,6 +1,10 @@
 { config, lib, pkgs, ... }:
 
 {
+  # Virtual input support so WayVR initializes cleanly without input warnings
+  boot.kernelModules = [ "uinput" ];
+  users.users.zeptic.extraGroups = [ "input" ];
+
   services.wivrn = {
     enable = true;
     # Opens TCP/UDP 9757 and enables Avahi mDNS discovery for the Pico Neo 3
@@ -13,6 +17,14 @@
     # Exports PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1 so Steam Proton games
     # discover WiVRn automatically without per-game launch flags
     steam.importOXRRuntimes = true;
+
+    # Auto-launch WayVR whenever the Pico Neo 3 connects to WiVRn
+    config = {
+      enable = true;
+      json = {
+        application = [ pkgs.wayvr ];
+      };
+    };
   };
 
   # Passwordless ADB access for Pico headsets (Vendor ID 2d40) for sideloading and USB mode
@@ -22,5 +34,6 @@
 
   environment.systemPackages = with pkgs; [
     android-tools
+    wayvr
   ];
 }
