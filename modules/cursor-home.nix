@@ -2,7 +2,7 @@
 
 let
   themeName = "Fuchsia-Pop";
-  cursorSize = 32;
+  cursorSize = 64;
 
   fuchsia-pop-cursor = pkgs.stdenvNoCC.mkDerivation {
     pname = "fuchsia-pop-cursor";
