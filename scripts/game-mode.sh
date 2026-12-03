@@ -19,6 +19,9 @@ done
 
 cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
 export AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu
+export MESA_VK_DEVICE_SELECT="1002:7550"
+export MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+export DRI_PRIME="pci-0000_03_00_0"
 ENV
 
 touch "$HOME/.cache/hypr-switch-pending"

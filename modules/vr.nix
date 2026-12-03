@@ -18,6 +18,13 @@
     # discover WiVRn automatically without per-game launch flags
     steam.importOXRRuntimes = true;
 
+    # Hard-pin WiVRn (Vulkan compositor, Vulkan Video encoder, and WayVR) to the RX 9070 XT
+    monadoEnvironment = {
+      MESA_VK_DEVICE_SELECT = "1002:7550";
+      MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE = "1";
+      DRI_PRIME = "pci-0000_03_00_0";
+    };
+
     # Auto-launch WayVR whenever the Pico Neo 3 connects to WiVRn
     config = {
       enable = true;

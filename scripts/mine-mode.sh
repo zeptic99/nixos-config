@@ -14,6 +14,7 @@ export DRI_PRIME="pci-0000_13_00_0"
 ENV
 
 pkill -x sunshine 2>/dev/null || true
+systemctl --user stop wivrn 2>/dev/null || true
 touch "$HOME/.cache/mining-mode-active"
 touch "$HOME/.cache/hypr-switch-pending"
 
