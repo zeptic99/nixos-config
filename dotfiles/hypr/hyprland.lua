@@ -76,6 +76,8 @@ hl.config({
 hl.env("GDK_SCALE", 2)
 hl.env("XCURSOR_THEME", "Fuchsia-Pop")
 hl.env("XCURSOR_SIZE", 32)
+hl.env("HYPRCURSOR_THEME", "Fuchsia-Pop")
+hl.env("HYPRCURSOR_SIZE", 32)
 
 -- =============================================================================
 -- WORKSPACES
