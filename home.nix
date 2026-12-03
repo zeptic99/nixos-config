@@ -11,6 +11,7 @@
     ./modules/kdeconnect-home.nix
     ./modules/rofi-home.nix
     ./modules/productivity-home.nix
+    ./modules/steam-home.nix
   ];
 
   home.username = "zeptic";

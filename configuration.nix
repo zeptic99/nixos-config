@@ -14,6 +14,7 @@
     ./modules/fonts.nix
     ./modules/cachyos-gaming.nix
     ./modules/kdeconnect.nix
+    ./modules/steam.nix
   ];
 
   # Bootloader setup
@@ -65,6 +66,12 @@
     python3
     foot
 
+    grim
+    slurp
+    hyprpicker
+    imagemagick
+    tesseract
+    psmisc
     # davinci-resolve-studio
     # (Left commented out for the initial install! You need to boot into NixOS
     # and pre-fetch the Blackmagic zip file before uncommenting this.)
