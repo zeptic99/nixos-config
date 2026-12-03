@@ -9,13 +9,13 @@
   home.packages = with pkgs; [
     obsidian
     super-productivity
+    syncthing
   ];
 
-  # Declarative Syncthing user service; keep overrideDevices/overrideFolders false
-  # so your migrated Arch Device ID, paired peers, and folder configs in config.xml stay active.
+  # Declarative Syncthing user service; Syncthing natively uses ~/.local/state/syncthing
+  # on Linux, preserving your migrated Arch Device ID, paired peers, and folder configs.
   services.syncthing = {
     enable = true;
-    configDir = "${config.home.homeDirectory}/.local/state/syncthing";
     overrideDevices = false;
     overrideFolders = false;
   };
