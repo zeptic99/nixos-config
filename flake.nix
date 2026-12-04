@@ -2,6 +2,8 @@
   description = "My First NixOS Flake";
 
   inputs = {
+    # Do not set inputs.nixpkgs.follows so nix-community.cachix.org binary cache hits
+    nixpkgs-xr.url = "github:nix-community/nixpkgs-xr";
     lazyflakes = {
       url = "github:MaJDa-sh/lazyflakes";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,6 +30,7 @@
         system = "x86_64-linux";
         modules = [
           
+          { _module.args.nixpkgs-xr = inputs.nixpkgs-xr; }
           ({ pkgs, ... }: { environment.systemPackages = [ inputs.lazyflakes.packages.${pkgs.stdenv.hostPlatform.system}.default ]; })
 {
             nixpkgs.overlays = [ nix-cachyos-kernel.overlays.pinned ];

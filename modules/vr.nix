@@ -1,6 +1,45 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, nixpkgs-xr, ... }:
 
+let
+  lovr-playspace = nixpkgs-xr.packages.${pkgs.stdenv.hostPlatform.system}.lovr-playspace;
+
+  # WiVRn's config.json "application" launches one command; wrap both overlays
+  # and tear both down cleanly when WiVRn disconnects.
+  wivrn-overlays = pkgs.writeShellApplication {
+    name = "wivrn-overlays";
+    runtimeInputs = [
+      pkgs.wayvr
+      lovr-playspace
+    ];
+    text = ''
+      pids=()
+      cleanup() {
+        for pid in "''${pids[@]}"; do
+          kill "$pid" 2>/dev/null || true
+        done
+        wait 2>/dev/null || true
+      }
+      trap cleanup EXIT INT TERM
+
+      wayvr --replace &
+      pids+=("$!")
+
+      lovr-playspace &
+      pids+=("$!")
+
+      wait
+    '';
+  };
+in
 {
+  # Prebuilt binary cache for nixpkgs-xr (avoids compiling LÖVR from source)
+  nix.settings = {
+    extra-substituters = [ "https://nix-community.cachix.org" ];
+    extra-trusted-public-keys = [
+      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+    ];
+  };
+
   # Virtual input support so WayVR initializes cleanly without input warnings
   boot.kernelModules = [ "uinput" ];
   users.users.zeptic.extraGroups = [ "input" ];
@@ -18,18 +57,11 @@
     # discover WiVRn automatically without per-game launch flags
     steam.importOXRRuntimes = true;
 
-    # Hard-pin WiVRn (Vulkan compositor, Vulkan Video encoder, and WayVR) to the RX 9070 XT
-    monadoEnvironment = {
-      MESA_VK_DEVICE_SELECT = "1002:7550";
-      MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE = "1";
-      DRI_PRIME = "pci-0000_03_00_0";
-    };
-
-    # Auto-launch WayVR whenever the Pico Neo 3 connects to WiVRn
+    # Auto-launch both WayVR and lovr-playspace whenever the Pico Neo 3 connects
     config = {
       enable = true;
       json = {
-        application = [ pkgs.wayvr ];
+        application = [ wivrn-overlays ];
       };
     };
   };
@@ -42,5 +74,7 @@
   environment.systemPackages = with pkgs; [
     android-tools
     wayvr
+    lovr-playspace
+    wivrn-overlays
   ];
 }
