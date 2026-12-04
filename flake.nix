@@ -2,6 +2,10 @@
   description = "My First NixOS Flake";
 
   inputs = {
+    lazyflakes = {
+      url = "github:MaJDa-sh/lazyflakes";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nixpkgs.url = "git+https://github.com/NixOS/nixpkgs?ref=nixos-unstable&shallow=1";
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -23,7 +27,9 @@
       ZeteonMK3 = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         modules = [
-          {
+          
+          ({ pkgs, ... }: { environment.systemPackages = [ inputs.lazyflakes.packages.${pkgs.stdenv.hostPlatform.system}.default ]; })
+{
             nixpkgs.overlays = [ nix-cachyos-kernel.overlays.pinned ];
           }
           ./hardware-configuration.nix

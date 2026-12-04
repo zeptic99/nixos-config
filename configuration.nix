@@ -6,6 +6,7 @@
 
 {
   imports = [
+    ./lazyflakes.nix
     ./hardware-configuration.nix
     ./modules/arch-mount.nix
     ./modules/rocm.nix
