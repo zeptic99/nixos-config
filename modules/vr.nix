@@ -1,7 +1,16 @@
 { config, lib, pkgs, nixpkgs-xr, ... }:
 
 let
-  lovr-playspace = nixpkgs-xr.packages.${pkgs.stdenv.hostPlatform.system}.lovr-playspace;
+  # Patch upstream lovr-playspace so LÖVR enables alpha passthrough instead of
+  # submitting an opaque black void over WayVR's passthrough stream.
+  lovr-playspace = nixpkgs-xr.packages.${pkgs.stdenv.hostPlatform.system}.lovr-playspace.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      substituteInPlace "$out/share/lovr-playspace/main.lua" \
+        --replace-fail 'function lovr.load()' 'function lovr.load()
+    lovr.headset.setPassthrough(true)
+    lovr.graphics.setBackgroundColor(0.0, 0.0, 0.0, 0.0)'
+    '';
+  });
 
   # WiVRn's config.json "application" launches one command; wrap both overlays
   # and tear both down cleanly when WiVRn disconnects.
@@ -24,7 +33,7 @@ let
       wayvr --replace &
       pids+=("$!")
 
-      lovr-playspace &
+      XR_ENABLE_API_LAYERS="" lovr-playspace &
       pids+=("$!")
 
       wait
@@ -56,6 +65,13 @@ in
     # Exports PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1 so Steam Proton games
     # discover WiVRn automatically without per-game launch flags
     steam.importOXRRuntimes = true;
+
+    # Hard-pin WiVRn (Vulkan compositor, Vulkan Video encoder, and overlays) to the RX 9070 XT
+    monadoEnvironment = {
+      MESA_VK_DEVICE_SELECT = "1002:7550";
+      MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE = "1";
+      DRI_PRIME = "pci-0000_03_00_0";
+    };
 
     # Auto-launch both WayVR and lovr-playspace whenever the Pico Neo 3 connects
     config = {
