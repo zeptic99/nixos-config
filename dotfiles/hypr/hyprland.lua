@@ -185,6 +185,9 @@ hl.bind(mainMod .. " + Y", hl.dsp.exec_cmd("pkill mangoapp || mangoapp"))
 hl.bind(mainMod .. " + CTRL + SHIFT + M", hl.dsp.exec_cmd("mine-mode"))
 hl.bind(mainMod .. " + CTRL + SHIFT + G", hl.dsp.exec_cmd("game-mode"))
 
+-- VR Playspace Redraw (restarts lovr-playspace immediately in edit mode)
+hl.bind(mainMod .. " + CTRL + SHIFT + P", hl.dsp.exec_cmd("lovr-redraw"))
+
 -- Original unfrozen keybinds
 
 hl.bind(mainMod .. " + T",               hl.dsp.exec_cmd([[grim -g "$(slurp -d)" - | wl-copy -t image/png]]))
