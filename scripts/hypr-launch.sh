@@ -36,7 +36,7 @@ export MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
 export DRI_PRIME="pci-0000_13_00_0"
 ENV
   systemctl --user stop wivrn 2>/dev/null || true
-  set_lact_profile "mining"
+  set_lact_profile "Mining"
   touch "$BOOT_MARKER"
 fi
 unset HYPR_SWITCH_REEXEC

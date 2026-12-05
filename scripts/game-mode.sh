@@ -17,7 +17,7 @@ set_lact_profile() {
 }
 
 command -v notify-send >/dev/null 2>&1 && \
-  notify-send "Gaming Mode (RX 9070 XT)" "Stopping pearl-miner, disabling HDMI & setting LACT gaming profile..." || true
+  notify-send "Gaming Mode (RX 9070 XT)" "Stopping pearl-miner, disabling HDMI & setting LACT Default profile..." || true
 
 rm -f "$HOME/.cache/mining-mode-active" "$HOME/.cache/vr-mode-pending"
 systemctl --user stop pearl-miner || true
@@ -27,7 +27,7 @@ for _ in {1..10}; do
   sleep 0.5
 done
 
-set_lact_profile "gaming"
+set_lact_profile "Default"
 
 cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
 export AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu

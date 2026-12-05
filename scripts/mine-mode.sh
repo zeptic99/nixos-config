@@ -34,7 +34,7 @@ rm -f "$HOME/.cache/vr-mode-pending"
 touch "$HOME/.cache/mining-mode-active"
 touch "$HOME/.cache/hypr-switch-pending"
 
-set_lact_profile "mining"
+set_lact_profile "Mining"
 
 LIVE_SIG="$(systemctl --user show-environment | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p' || true)"
 [ -n "$LIVE_SIG" ] && export HYPRLAND_INSTANCE_SIGNATURE="$LIVE_SIG"

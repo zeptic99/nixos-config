@@ -85,7 +85,7 @@ nixos-config/
 ├── scripts/
 │   ├── hypr-launch.sh           # Resident Hyprland loop + D-Bus/systemd/tmux GPU env sync
 │   ├── mine-mode.sh             # Switches Hyprland to iGPU, kills Sunshine, enters Mining Mode
-│   ├── game-mode.sh             # Stops pearl-miner, sets LACT gaming, switches to RX 9070 XT
+│   ├── game-mode.sh             # Stops pearl-miner, sets LACT Default, switches to RX 9070 XT
    └── vr.sh                    # Sets LACT vr & opens WiVRn + Steam (switches from mining if needed)
 ├── modules/
 │   ├── arch-mount.nix           # Systemd automount for legacy Arch partition at /mnt/arch
@@ -177,7 +177,7 @@ Every cold boot resets to **Mining Mode** regardless of the pre-shutdown mode (`
 1. **Triggers:** `SUPER + CTRL + SHIFT + M` (`mine-mode`), `SUPER + CTRL + SHIFT + G` (`game-mode`), or `SUPER + CTRL + SHIFT + V` (`vr`).
 2. **State Transition:**
    * **`mine-mode`:** Writes iGPU exports to `gpu-mode.env`, kills `sunshine` and `wivrn-dashboard`, stops `wivrn`, removes `~/.cache/vr-mode-pending`, sets LACT profile to `mining` (case-insensitive lookup), and touches `~/.cache/mining-mode-active` + `~/.cache/hypr-switch-pending`.
-   * **`game-mode`:** Stops `pearl-miner.service`, clears `~/.cache/mining-mode-active` and `~/.cache/vr-mode-pending`, sets LACT profile to `gaming`, writes RX 9070 XT exports to `gpu-mode.env`, and touches `~/.cache/hypr-switch-pending`.
+   * **`game-mode`:** Stops `pearl-miner.service`, clears `~/.cache/mining-mode-active` and `~/.cache/vr-mode-pending`, sets LACT profile to `Default`, writes RX 9070 XT exports to `gpu-mode.env`, and touches `~/.cache/hypr-switch-pending`.
    * **`vr`:**
      * *Already in Gaming Mode:* Skips Hyprland restart, sets LACT profile to `vr`, ensures `wivrn` is started, and launches `wivrn-dashboard` + `steam`.
      * *Currently in Mining Mode:* Runs the full `game-mode` transition, sets LACT profile to `vr`, touches `~/.cache/vr-mode-pending` + `~/.cache/hypr-switch-pending`, and restarts Hyprland on the RX 9070 XT.
@@ -199,7 +199,7 @@ Every cold boot resets to **Mining Mode** regardless of the pre-shutdown mode (`
 * **LACT & AMD Overdrive (`modules/mining-lact.nix` & `backups/lact-config.yaml`):**
   * Unlocks overdrive with `hardware.amdgpu.overdrive.ppfeaturemask = "0xfff7ffff"` (enables voltage/clock/power control while preserving **GFXOFF** for clean idling).
   * Enables `services.lact` without `services.lact.settings` so `/etc/lact/config.yaml` stays writable for live profile changes.
-  * **Automated LACT Profile Switching:** `hypr-launch`, `mine-mode`, `game-mode`, and `vr` invoke `lact cli profile set` (matched case-insensitively against `lact cli profile list`) to apply `mining`, `gaming`, or `vr` profiles automatically.
+  * **Automated LACT Profile Switching:** `hypr-launch`, `mine-mode`, `game-mode`, and `vr` invoke `lact cli profile set` (matched case-insensitively against `lact cli profile list`) to apply `Mining`, `Default` (gaming), or `vr` profiles automatically.
   * **RX 9070 XT (`1002:7550`, `0000:03:00.0`) Tunings in `backups/lact-config.yaml`:**
     * **Default / Gaming:** 374 W cap, `auto` performance level, 1360 MHz max memory clock, `-60 mV` voltage offset, Zero RPM on (40 C threshold).
     * **Mining Profile:** 300 W cap, `manual` performance level, `-350 MHz` core offset, `-80 mV` voltage offset, 1254 MHz max memory clock, `power_profile_mode_index: 5`, Zero RPM off, 60% static fan (acoustic limit 3650).
