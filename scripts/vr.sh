@@ -54,7 +54,7 @@ launch_vr_apps() {
   systemctl --user start wivrn 2>/dev/null || true
 
   if command -v wivrn-dashboard >/dev/null 2>&1; then
-    if ! pgrep -x wivrn-dashboard >/dev/null 2>&1; then
+    if ! pgrep -f '(^|/)(\.)?wivrn-dashboard(-wrapped)?([[:space:]]|$)' >/dev/null 2>&1 && ! pgrep -x '.wivrn-dashboar' >/dev/null 2>&1; then
       nohup wivrn-dashboard </dev/null >/dev/null 2>&1 &
       disown || true
     fi

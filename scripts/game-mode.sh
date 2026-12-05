@@ -37,11 +37,27 @@ set_lact_profile() {
 }
 
 stop_vr_stack() {
+  local dash_re='(^|/)(\.)?wivrn-dashboard(-wrapped)?([[:space:]]|$)'
+  local srv_re='(^|/)(\.)?(start-)?wivrn-server(-wrapped)?([[:space:]]|$)'
+  local wayvr_re='(^|/)(\.)?wayvr(-wrapped)?([[:space:]]|$)'
+
   systemctl --user stop wivrn 2>/dev/null || true
-  pkill -x wivrn-dashboard 2>/dev/null || true
-  pkill -x wivrn-server 2>/dev/null || true
-  pkill -x wayvr 2>/dev/null || true
-  pkill -f '/share/lovr-playspace' 2>/dev/null || true
+  pkill -TERM -f "$dash_re" 2>/dev/null || true
+  pkill -TERM -x '.wivrn-dashboar' 2>/dev/null || true
+  pkill -TERM -f "$srv_re" 2>/dev/null || true
+  pkill -TERM -f "$wayvr_re" 2>/dev/null || true
+  pkill -TERM -f '/share/lovr-playspace' 2>/dev/null || true
+
+  for _ in {1..10}; do
+    if ! pgrep -f "$dash_re" >/dev/null 2>&1        && ! pgrep -x '.wivrn-dashboar' >/dev/null 2>&1        && ! pgrep -f "$srv_re" >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.15
+  done
+
+  pkill -KILL -f "$dash_re" 2>/dev/null || true
+  pkill -KILL -x '.wivrn-dashboar' 2>/dev/null || true
+  pkill -KILL -f "$srv_re" 2>/dev/null || true
 }
 
 stop_miner() {
