@@ -3,21 +3,40 @@ set -euo pipefail
 
 mkdir -p "$HOME/.config/hypr" "$HOME/.cache"
 
-set_lact_profile() {
-  local want="$1"
-  local matched=""
-  if command -v lact >/dev/null 2>&1; then
-    matched="$(lact cli profile list 2>/dev/null | grep -i -x -- "$want" | head -n1 || true)"
-    if [ -n "$matched" ]; then
-      lact cli profile set "$matched" || true
-    else
-      lact cli profile set "$want" || true
-    fi
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    (timeout 2 notify-send "$@" >/dev/null 2>&1 || true) &
   fi
 }
 
-command -v notify-send >/dev/null 2>&1 && \
-  notify-send "Mining Mode (RX 9070 XT)" "Switching Hyprland to iGPU (HDMI), disabling DP-1 & setting LACT mining profile..." || true
+set_lact_profile() {
+  local want="$1"
+  local max_wait="${2:-12}"
+  local matched="" current="" i
+  command -v lact >/dev/null 2>&1 || return 0
+
+  for ((i = 0; i < max_wait; i++)); do
+    if lact cli list-gpus >/dev/null 2>&1 && lact cli profile list >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.25
+  done
+
+  matched="$(lact cli profile list 2>/dev/null | grep -i -x -m1 -- "$want" || true)"
+  [ -n "$matched" ] || matched="$want"
+
+  for _ in 1 2 3 4 5; do
+    lact cli profile set "$matched" >/dev/null 2>&1 || true
+    current="$(lact cli profile get 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)"
+    if [ "${current,,}" = "${matched,,}" ]; then
+      return 0
+    fi
+    sleep 0.3
+  done
+  return 0
+}
+
+notify "Mining Mode (RX 9070 XT)" "Switching Hyprland to iGPU (HDMI), disabling DP-1 & setting LACT Mining profile..."
 
 cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
 export AQ_DRM_DEVICES=/dev/dri/igpu
@@ -27,14 +46,17 @@ export DRI_PRIME="pci-0000_13_00_0"
 ENV
 
 pkill -x sunshine 2>/dev/null || true
-pkill -x wivrn-dashboard 2>/dev/null || true
 systemctl --user stop wivrn 2>/dev/null || true
+pkill -x wivrn-dashboard 2>/dev/null || true
+pkill -x wivrn-server 2>/dev/null || true
+pkill -x wayvr 2>/dev/null || true
+pkill -f '/share/lovr-playspace' 2>/dev/null || true
 
 rm -f "$HOME/.cache/vr-mode-pending"
 touch "$HOME/.cache/mining-mode-active"
 touch "$HOME/.cache/hypr-switch-pending"
 
-set_lact_profile "Mining"
+set_lact_profile "Mining" 12
 
 LIVE_SIG="$(systemctl --user show-environment | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p' || true)"
 [ -n "$LIVE_SIG" ] && export HYPRLAND_INSTANCE_SIGNATURE="$LIVE_SIG"

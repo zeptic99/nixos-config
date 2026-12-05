@@ -31,6 +31,8 @@ in
       Restart = "on-failure";
       RestartSec = 10;
       Nice = 10;
+      TimeoutStopSec = "5s";
+      KillMode = "control-group";
     };
   };
 

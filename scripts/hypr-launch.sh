@@ -6,21 +6,29 @@ rm -f "$HOME/.cache/hypr-switch-pending"
 
 set_lact_profile() {
   local want="$1"
-  local matched=""
-  if command -v lact >/dev/null 2>&1; then
-    for _ in {1..25}; do
-      if lact cli profile list >/dev/null 2>&1; then
-        break
-      fi
-      sleep 0.2
-    done
-    matched="$(lact cli profile list 2>/dev/null | grep -i -x -- "$want" | head -n1 || true)"
-    if [ -n "$matched" ]; then
-      lact cli profile set "$matched" || true
-    else
-      lact cli profile set "$want" || true
+  local max_wait="${2:-12}"
+  local matched="" current="" i
+  command -v lact >/dev/null 2>&1 || return 0
+
+  for ((i = 0; i < max_wait; i++)); do
+    if lact cli list-gpus >/dev/null 2>&1 && lact cli profile list >/dev/null 2>&1; then
+      break
     fi
-  fi
+    sleep 0.25
+  done
+
+  matched="$(lact cli profile list 2>/dev/null | grep -i -x -m1 -- "$want" || true)"
+  [ -n "$matched" ] || matched="$want"
+
+  for _ in 1 2 3 4 5; do
+    lact cli profile set "$matched" >/dev/null 2>&1 || true
+    current="$(lact cli profile get 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)"
+    if [ "${current,,}" = "${matched,,}" ]; then
+      return 0
+    fi
+    sleep 0.3
+  done
+  return 0
 }
 
 # Always boot into Mining Mode after shutdown/reboot.
@@ -35,9 +43,25 @@ export MESA_VK_DEVICE_SELECT="1002:164e"
 export MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
 export DRI_PRIME="pci-0000_13_00_0"
 ENV
-  systemctl --user stop wivrn 2>/dev/null || true
-  set_lact_profile "Mining"
+  systemctl --user --no-block stop wivrn 2>/dev/null || true
   touch "$BOOT_MARKER"
+
+  # Wait for lactd GPU init in the background so boot stays instant, then verify Mining sticks.
+  # Aborts immediately if the user manually switches out of Mining Mode first.
+  (
+    for _ in {1..80}; do
+      [ -f "$HOME/.cache/mining-mode-active" ] || exit 0
+      if lact cli list-gpus >/dev/null 2>&1 && lact cli profile list >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.25
+    done
+    [ -f "$HOME/.cache/mining-mode-active" ] || exit 0
+    set_lact_profile "Mining" 20
+    sleep 2
+    [ -f "$HOME/.cache/mining-mode-active" ] || exit 0
+    set_lact_profile "Mining" 8
+  ) >/dev/null 2>&1 &
 fi
 unset HYPR_SWITCH_REEXEC
 
@@ -71,11 +95,13 @@ while true; do
     done
   fi
 
-  # Keep WiVRn stopped in Mining Mode; restart it on the RX 9070 XT in Gaming/VR Mode
+  # Only start/restart WiVRn when entering VR Mode; keep it stopped in Mining and plain Gaming Mode
   if [ -f "$HOME/.cache/mining-mode-active" ]; then
-    systemctl --user stop wivrn 2>/dev/null || true
-  else
+    systemctl --user --no-block stop wivrn 2>/dev/null || true
+  elif [ -f "$HOME/.cache/vr-mode-pending" ]; then
     systemctl --user --no-block restart wivrn 2>/dev/null || true
+  else
+    systemctl --user --no-block stop wivrn 2>/dev/null || true
   fi
 
   "$HYPR_BIN"

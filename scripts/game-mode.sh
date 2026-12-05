@@ -3,31 +3,72 @@ set -euo pipefail
 
 mkdir -p "$HOME/.config/hypr" "$HOME/.cache"
 
-set_lact_profile() {
-  local want="$1"
-  local matched=""
-  if command -v lact >/dev/null 2>&1; then
-    matched="$(lact cli profile list 2>/dev/null | grep -i -x -- "$want" | head -n1 || true)"
-    if [ -n "$matched" ]; then
-      lact cli profile set "$matched" || true
-    else
-      lact cli profile set "$want" || true
-    fi
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    (timeout 2 notify-send "$@" >/dev/null 2>&1 || true) &
   fi
 }
 
-command -v notify-send >/dev/null 2>&1 && \
-  notify-send "Gaming Mode (RX 9070 XT)" "Stopping pearl-miner, disabling HDMI & setting LACT Default profile..." || true
+set_lact_profile() {
+  local want="$1"
+  local max_wait="${2:-12}"
+  local matched="" current="" i
+  command -v lact >/dev/null 2>&1 || return 0
+
+  for ((i = 0; i < max_wait; i++)); do
+    if lact cli list-gpus >/dev/null 2>&1 && lact cli profile list >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.25
+  done
+
+  matched="$(lact cli profile list 2>/dev/null | grep -i -x -m1 -- "$want" || true)"
+  [ -n "$matched" ] || matched="$want"
+
+  for _ in 1 2 3 4 5; do
+    lact cli profile set "$matched" >/dev/null 2>&1 || true
+    current="$(lact cli profile get 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)"
+    if [ "${current,,}" = "${matched,,}" ]; then
+      return 0
+    fi
+    sleep 0.3
+  done
+  return 0
+}
+
+stop_vr_stack() {
+  systemctl --user stop wivrn 2>/dev/null || true
+  pkill -x wivrn-dashboard 2>/dev/null || true
+  pkill -x wivrn-server 2>/dev/null || true
+  pkill -x wayvr 2>/dev/null || true
+  pkill -f '/share/lovr-playspace' 2>/dev/null || true
+}
+
+stop_miner() {
+  local state
+  state="$(systemctl --user is-active pearl-miner 2>/dev/null || true)"
+  if [ -n "$state" ] && [ "$state" != "inactive" ]; then
+    systemctl --user stop pearl-miner 2>/dev/null || true
+  fi
+}
+
+# Already on RX 9070 XT (e.g. VR -> Gaming or already Gaming): skip Hyprland restart
+if [ ! -f "$HOME/.cache/mining-mode-active" ] && grep -q '/dev/dri/dgpu' "$HOME/.config/hypr/gpu-mode.env" 2>/dev/null; then
+  notify "Gaming Mode (RX 9070 XT)" "Closing WiVRn & switching LACT profile to Default..."
+  rm -f "$HOME/.cache/vr-mode-pending"
+  stop_vr_stack
+  stop_miner
+  set_lact_profile "Default" 12
+  exit 0
+fi
+
+# Transitioning from Mining Mode -> Gaming Mode: full switch to RX 9070 XT
+notify "Gaming Mode (RX 9070 XT)" "Stopping pearl-miner, disabling HDMI & setting LACT Default profile..."
 
 rm -f "$HOME/.cache/mining-mode-active" "$HOME/.cache/vr-mode-pending"
-systemctl --user stop pearl-miner || true
-
-for _ in {1..10}; do
-  systemctl --user is-active --quiet pearl-miner || break
-  sleep 0.5
-done
-
-set_lact_profile "Default"
+stop_vr_stack
+stop_miner
+set_lact_profile "Default" 12
 
 cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
 export AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu

@@ -3,7 +3,7 @@
 let
   mkScript = name: extraPath: file:
     pkgs.writeShellScriptBin name ''
-      export PATH="${lib.makeBinPath (extraPath ++ (with pkgs; [ gnugrep lact ]))}:$PATH"
+      export PATH="${lib.makeBinPath (extraPath ++ (with pkgs; [ coreutils gnugrep gnused lact procps ]))}:$PATH"
       ${lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile file)}
     '';
 

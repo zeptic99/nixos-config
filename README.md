@@ -177,13 +177,15 @@ Every cold boot resets to **Mining Mode** regardless of the pre-shutdown mode (`
 1. **Triggers:** `SUPER + CTRL + SHIFT + M` (`mine-mode`), `SUPER + CTRL + SHIFT + G` (`game-mode`), or `SUPER + CTRL + SHIFT + V` (`vr`).
 2. **State Transition:**
    * **`mine-mode`:** Writes iGPU exports to `gpu-mode.env`, kills `sunshine` and `wivrn-dashboard`, stops `wivrn`, removes `~/.cache/vr-mode-pending`, sets LACT profile to `mining` (case-insensitive lookup), and touches `~/.cache/mining-mode-active` + `~/.cache/hypr-switch-pending`.
-   * **`game-mode`:** Stops `pearl-miner.service`, clears `~/.cache/mining-mode-active` and `~/.cache/vr-mode-pending`, sets LACT profile to `Default`, writes RX 9070 XT exports to `gpu-mode.env`, and touches `~/.cache/hypr-switch-pending`.
+   * **`game-mode`:**
+     * *Already on RX 9070 XT (VR → Gaming):* Skips Hyprland restart, stops `wivrn.service` and closes `wivrn-dashboard`/`wivrn-server`/`wayvr`/`lovr-playspace`, and switches LACT profile back to `Default`.
+     * *Currently in Mining Mode:* Stops `pearl-miner.service` (capped at `TimeoutStopSec = "5s"`), clears `~/.cache/mining-mode-active` and `~/.cache/vr-mode-pending`, sets & verifies LACT profile `Default`, writes RX 9070 XT exports to `gpu-mode.env`, and touches `~/.cache/hypr-switch-pending`.
    * **`vr`:**
      * *Already in Gaming Mode:* Skips Hyprland restart, sets LACT profile to `vr`, ensures `wivrn` is started, and launches `wivrn-dashboard` + `steam`.
      * *Currently in Mining Mode:* Runs the full `game-mode` transition, sets LACT profile to `vr`, touches `~/.cache/vr-mode-pending` + `~/.cache/hypr-switch-pending`, and restarts Hyprland on the RX 9070 XT.
 3. **Graceful Hyprland Exit:** Pulls the live `HYPRLAND_INSTANCE_SIGNATURE` from `systemctl --user show-environment` (safe inside `tmux`) and executes `hyprctl dispatch 'hl.dsp.exit()'`.
 4. **Resident Loop & Self-Upgrade (`hypr-launch`):**
-   * On cold boot (`$XDG_RUNTIME_DIR/hypr-boot-initialized` absent), forces Mining Mode (`gpu-mode.env`, `mining-mode-active`, stops `wivrn`, applies LACT `mining` profile).
+   * On cold boot (`$XDG_RUNTIME_DIR/hypr-boot-initialized` absent), forces Mining Mode (`gpu-mode.env`, `mining-mode-active`, stops `wivrn`) and runs a guarded background wait-and-verify loop for `lactd` GPU init so LACT `Mining` applies cleanly even if `lactd` finishes starting after Hyprland.
    * Seeing `~/.cache/hypr-switch-pending`, removes the marker, sleeps 1 s, and `exec`s `/run/current-system/sw/bin/hypr-launch` with `HYPR_SWITCH_REEXEC=1` so rebuilt scripts activate without logging out or triggering the cold-boot reset.
    * Each iteration clears stale systemd GPU vars, sources `gpu-mode.env`, propagates them to **D-Bus**, **`systemd --user`**, and **`tmux`**, stops or restarts `wivrn` based on mode, and starts Hyprland.
 5. **Post-Start Hooks (`hyprland.lua`):**
@@ -262,7 +264,7 @@ Written in Hyprland 0.55+'s native Lua API (`hl.*`):
 * **MangoHud (`dotfiles/MangoHud/MangoHud.conf`):** Configured for `9070 XT` + `7800x3D`, top-right translucent layout (`background_alpha = 0.2`), early FPS limiter cycling `0 / 60 / 120` (`Shift_R + BackSpace`), HUD toggle (`Shift_R + Return`), preset cycle (`Shift_R + \`), 30 s logging (`Shift_L + F2`), showing GPU clocks/temps/junction/fan/power/VRAM, CPU clocks/temp/power, RAM, frametime graph, Wine, HDR, and FSR.
 * **Pro-Audio PipeWire (`configuration.nix`):** `security.rtkit.enable = true` with PipeWire ALSA (64-bit & 32-bit) and PulseAudio emulation. Global `services.pipewire.jack.enable` is intentionally omitted to avoid global `LD_LIBRARY_PATH` impurity; run JACK apps (e.g., Carla) via `pw-jack`.
 * **WiVRn + Pico Neo 3 VR (`modules/vr.nix`):**
-  * `services.wivrn` with `openFirewall = true` (TCP/UDP `9757` + Avahi mDNS), `autoStart = true`, `highPriority = true` (`CAP_SYS_NICE` for smooth reprojection on the RX 9070 XT), and `steam.importOXRRuntimes = true`.
+  * `services.wivrn` with `openFirewall = true` (TCP/UDP `9757` + Avahi mDNS), `autoStart = false` (started on demand by `vr`), `highPriority = true` (`CAP_SYS_NICE` for smooth reprojection on the RX 9070 XT), and `steam.importOXRRuntimes = true`.
   * Loads `uinput` and adds `zeptic` to `input` for WayVR virtual input.
   * Co-launches `wayvr --replace` and `lovr-playspace` (from `nixpkgs-xr`) via the `wivrn-overlays` wrapper with clean `trap` teardown on headset disconnect.
   * `android-tools` (`adb`) + passwordless udev rule for Pico headsets (`ATTR{idVendor}=="2d40"`, `MODE="0666"`, `TAG+="uaccess"`).

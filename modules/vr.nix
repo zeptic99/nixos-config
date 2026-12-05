@@ -93,7 +93,7 @@ in
     # Opens TCP/UDP 9757 and enables Avahi mDNS discovery for the Pico Neo 3
     openFirewall = true;
     # Starts the wivrn systemd user service on graphical login
-    autoStart = true;
+    autoStart = false;
     # Grants CAP_SYS_NICE for asynchronous reprojection on the RX 9070 XT
     highPriority = true;
 

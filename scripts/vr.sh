@@ -4,20 +4,53 @@ set -euo pipefail
 mkdir -p "$HOME/.config/hypr" "$HOME/.cache"
 export PATH="/run/current-system/sw/bin:$HOME/.nix-profile/bin:$PATH"
 
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    (timeout 2 notify-send "$@" >/dev/null 2>&1 || true) &
+  fi
+}
+
 set_lact_profile() {
   local want="$1"
-  local matched=""
-  if command -v lact >/dev/null 2>&1; then
-    matched="$(lact cli profile list 2>/dev/null | grep -i -x -- "$want" | head -n1 || true)"
-    if [ -n "$matched" ]; then
-      lact cli profile set "$matched" || true
-    else
-      lact cli profile set "$want" || true
+  local max_wait="${2:-12}"
+  local matched="" current="" i
+  command -v lact >/dev/null 2>&1 || return 0
+
+  for ((i = 0; i < max_wait; i++)); do
+    if lact cli list-gpus >/dev/null 2>&1 && lact cli profile list >/dev/null 2>&1; then
+      break
     fi
+    sleep 0.25
+  done
+
+  matched="$(lact cli profile list 2>/dev/null | grep -i -x -m1 -- "$want" || true)"
+  [ -n "$matched" ] || matched="$want"
+
+  for _ in 1 2 3 4 5; do
+    lact cli profile set "$matched" >/dev/null 2>&1 || true
+    current="$(lact cli profile get 2>/dev/null | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' || true)"
+    if [ "${current,,}" = "${matched,,}" ]; then
+      return 0
+    fi
+    sleep 0.3
+  done
+  return 0
+}
+
+stop_miner() {
+  local state
+  state="$(systemctl --user is-active pearl-miner 2>/dev/null || true)"
+  if [ -n "$state" ] && [ "$state" != "inactive" ]; then
+    systemctl --user stop pearl-miner 2>/dev/null || true
   fi
 }
 
 launch_vr_apps() {
+  export MESA_VK_DEVICE_SELECT="1002:7550"
+  export MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
+  export DRI_PRIME="pci-0000_03_00_0"
+  export PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1
+
   systemctl --user start wivrn 2>/dev/null || true
 
   if command -v wivrn-dashboard >/dev/null 2>&1; then
@@ -35,30 +68,22 @@ launch_vr_apps() {
   fi
 }
 
-# Already in Gaming Mode: avoid restarting Hyprland, just apply LACT VR profile and launch apps
-if [ ! -f "$HOME/.cache/mining-mode-active" ]; then
-  command -v notify-send >/dev/null 2>&1 && \
-    notify-send "VR Mode (RX 9070 XT)" "Already in Gaming Mode: setting LACT VR profile & opening WiVRn + Steam..." || true
-
+# Already on RX 9070 XT (Gaming Mode): skip Hyprland restart, just switch LACT to VR and launch apps
+if [ ! -f "$HOME/.cache/mining-mode-active" ] && grep -q '/dev/dri/dgpu' "$HOME/.config/hypr/gpu-mode.env" 2>/dev/null; then
+  notify "VR Mode (RX 9070 XT)" "Already in Gaming Mode: setting LACT VR profile & opening WiVRn + Steam..."
   rm -f "$HOME/.cache/vr-mode-pending"
-  set_lact_profile "vr"
+  stop_miner
+  set_lact_profile "VR" 12
   launch_vr_apps
   exit 0
 fi
 
-# Currently in Mining Mode: run full Gaming Mode transition + flag Hyprland to open WiVRn & Steam on start
-command -v notify-send >/dev/null 2>&1 && \
-  notify-send "VR Mode (RX 9070 XT)" "Stopping pearl-miner, switching to 9070 XT, setting LACT VR profile & opening WiVRn + Steam..." || true
+# Transitioning from Mining Mode -> VR Mode: full switch to RX 9070 XT + auto-launch VR apps on start
+notify "VR Mode (RX 9070 XT)" "Stopping pearl-miner, switching to 9070 XT, setting LACT VR profile & opening WiVRn + Steam..."
 
 rm -f "$HOME/.cache/mining-mode-active"
-systemctl --user stop pearl-miner || true
-
-for _ in {1..10}; do
-  systemctl --user is-active --quiet pearl-miner || break
-  sleep 0.5
-done
-
-set_lact_profile "vr"
+stop_miner
+set_lact_profile "VR" 12
 
 cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
 export AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu
