@@ -12,6 +12,7 @@
     ./modules/rofi-home.nix
     ./modules/productivity-home.nix
     ./modules/steam-home.nix
+    ./modules/discord-home.nix
   ];
 
   home.username = "zeptic";

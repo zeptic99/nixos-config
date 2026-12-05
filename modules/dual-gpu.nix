@@ -43,6 +43,21 @@ let
   '').overrideAttrs (_: {
     passthru.providedSessions = [ "hyprland-dual-gpu" ];
   });
+
+  # Direct Wayland session wrapper for greetd (no greeter, no SDDM).
+  # Waits briefly for amdgpu udev symlinks on cold boot and loads login env via zsh -l.
+  greetd-hypr-session = pkgs.writeShellScript "greetd-hypr-session" ''
+    export XDG_SESSION_TYPE=wayland
+    export XDG_CURRENT_DESKTOP=Hyprland
+    i=0
+    while [ "$i" -lt 50 ]; do
+      [ -e /dev/dri/dgpu ] && [ -e /dev/dri/igpu ] && break
+      ${pkgs.coreutils}/bin/sleep 0.1
+      i=$((i + 1))
+    done
+    exec ${pkgs.zsh}/bin/zsh -l -c 'exec ${hypr-launch}/bin/hypr-launch'
+  '';
+
 in
 {
   # Stable DRM symlinks: /dev/dri/igpu (7800X3D) and /dev/dri/dgpu (RX 9070 XT)
@@ -52,18 +67,18 @@ in
   '';
 
   # Register custom Hyprland session for SDDM/display managers
-  services.displayManager = {
-    sddm = {
-      enable = true;
-      wayland.enable = true;
-      autoLogin.relogin = false;
+  services.greetd = {
+    enable = true;
+    settings = {
+      initial_session = {
+        command = "${greetd-hypr-session}";
+        user = "zeptic";
+      };
+      default_session = {
+        command = "${pkgs.greetd}/bin/agreety --cmd ${greetd-hypr-session}";
+        user = "greeter";
+      };
     };
-    autoLogin = {
-      enable = true;
-      user = "zeptic";
-    };
-    defaultSession = "hyprland-dual-gpu";
-    sessionPackages = [ hypr-dual-gpu-session ];
   };
 
   # Enable Zsh system-wide and set as zeptic's login shell
