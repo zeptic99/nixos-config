@@ -1,19 +1,47 @@
 #!/usr/bin/env bash
 set -u
+
+mkdir -p "$HOME/.config/hypr" "$HOME/.cache"
 rm -f "$HOME/.cache/hypr-switch-pending"
 
-HYPR_BIN="$(command -v start-hyprland || command -v Hyprland)"
+set_lact_profile() {
+  local want="$1"
+  local matched=""
+  if command -v lact >/dev/null 2>&1; then
+    for _ in {1..25}; do
+      if lact cli profile list >/dev/null 2>&1; then
+        break
+      fi
+      sleep 0.2
+    done
+    matched="$(lact cli profile list 2>/dev/null | grep -i -x -- "$want" | head -n1 || true)"
+    if [ -n "$matched" ]; then
+      lact cli profile set "$matched" || true
+    else
+      lact cli profile set "$want" || true
+    fi
+  fi
+}
 
-# Seed default dGPU mode on first boot if gpu-mode.env does not exist yet
-if [ ! -f "$HOME/.config/hypr/gpu-mode.env" ]; then
-  mkdir -p "$HOME/.config/hypr"
+# Always boot into Mining Mode after shutdown/reboot.
+# $XDG_RUNTIME_DIR lives on tmpfs and is cleared automatically on every reboot.
+BOOT_MARKER="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr-boot-initialized"
+if [ "${HYPR_SWITCH_REEXEC:-0}" != "1" ] && [ ! -f "$BOOT_MARKER" ]; then
+  rm -f "$HOME/.cache/vr-mode-pending"
+  touch "$HOME/.cache/mining-mode-active"
   cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
-export AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu
-export MESA_VK_DEVICE_SELECT="1002:7550"
+export AQ_DRM_DEVICES=/dev/dri/igpu
+export MESA_VK_DEVICE_SELECT="1002:164e"
 export MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
-export DRI_PRIME="pci-0000_03_00_0"
+export DRI_PRIME="pci-0000_13_00_0"
 ENV
+  systemctl --user stop wivrn 2>/dev/null || true
+  set_lact_profile "mining"
+  touch "$BOOT_MARKER"
 fi
+unset HYPR_SWITCH_REEXEC
+
+HYPR_BIN="$(command -v start-hyprland || command -v Hyprland)"
 
 while true; do
   unset AQ_DRM_DEVICES MESA_VK_DEVICE_SELECT MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE DRI_PRIME
@@ -43,8 +71,10 @@ while true; do
     done
   fi
 
-  # Ensure WiVRn picks up the fresh dGPU environment when entering Gaming Mode
-  if [ ! -f "$HOME/.cache/mining-mode-active" ]; then
+  # Keep WiVRn stopped in Mining Mode; restart it on the RX 9070 XT in Gaming/VR Mode
+  if [ -f "$HOME/.cache/mining-mode-active" ]; then
+    systemctl --user stop wivrn 2>/dev/null || true
+  else
     systemctl --user --no-block restart wivrn 2>/dev/null || true
   fi
 
@@ -55,7 +85,7 @@ while true; do
     sleep 1
     # Re-exec the rebuilt binary so nixos-rebuild updates take effect without a full logout
     if [ -x /run/current-system/sw/bin/hypr-launch ]; then
-      exec /run/current-system/sw/bin/hypr-launch
+      HYPR_SWITCH_REEXEC=1 exec /run/current-system/sw/bin/hypr-launch
     fi
   else
     break

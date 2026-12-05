@@ -36,10 +36,10 @@ ZeteonMK3 was migrated from Arch Linux to NixOS around four architectural rules:
      * SSH private key (`~/.ssh/id_ed25519`, `0600`) & GitHub CLI token (`~/.config/gh/hosts.yml`, `0600`)
      * Live app profiles & synced state (`~/.config/zen`, `~/.local/state/syncthing`, `~/.config/obsidian`, `~/Documents/HowISleepKnowing/howisleepknowing`, `~/.config/superProductivity`, `~/.config/discord/settings.json`)
      * LACT live config (`/etc/lact/config.yaml`, intentionally writable by leaving `services.lact.settings` unset)
-     * Runtime GPU-mode markers (`~/.config/hypr/gpu-mode.env`, `~/.cache/hypr-switch-pending`, `~/.cache/mining-mode-active`)
+     * Runtime GPU-mode markers (`~/.config/hypr/gpu-mode.env`, `~/.cache/hypr-switch-pending`, `~/.cache/mining-mode-active`, `~/.cache/vr-mode-pending`, `$XDG_RUNTIME_DIR/hypr-boot-initialized`)
      * Neovim plugin lockfile (`~/.local/share/nvim/lazy-lock.json`, moved out of read-only symlinked `~/.config/nvim`)
 3. **Zero-Friction, Low-Latency Ergonomics:**
-   * Power-button to Hyprland with **no boot menu wait, no graphical greeter, and no password prompt** (`systemd-boot` `timeout = 0` -> `greetd` `initial_session` -> `hypr-launch`).
+   * Power-button to Hyprland with **no boot menu wait, no graphical greeter, and no password prompt** (`systemd-boot` `timeout = 0` -> `greetd` `initial_session` -> `hypr-launch`), and always boots into **Mining Mode** regardless of the mode active before shutdown.
    * **Zero-reboot, zero-VFIO GPU switching:** Switching between Gaming Mode (RX 9070 XT driving Hyprland/games/VR/Sunshine) and Mining Mode (7800X3D iGPU driving Hyprland while RX 9070 XT mines exclusively) takes one hotkey and preserves your `tmux` server and panes.
    * **Latency-first compositor:** Animations off, 0 px gaps, 0 px rounding, fullscreen game rules stripping blur/borders/shadows with `immediate = true` and `idle_inhibit = "always"`.
 4. **Nix-Native Packaging Over FHS Hacks:**
@@ -85,7 +85,8 @@ nixos-config/
 ├── scripts/
 │   ├── hypr-launch.sh           # Resident Hyprland loop + D-Bus/systemd/tmux GPU env sync
 │   ├── mine-mode.sh             # Switches Hyprland to iGPU, kills Sunshine, enters Mining Mode
-│   └── game-mode.sh             # Stops pearl-miner, switches Hyprland back to RX 9070 XT
+│   ├── game-mode.sh             # Stops pearl-miner, sets LACT gaming, switches to RX 9070 XT
+   └── vr.sh                    # Sets LACT vr & opens WiVRn + Steam (switches from mining if needed)
 ├── modules/
 │   ├── arch-mount.nix           # Systemd automount for legacy Arch partition at /mnt/arch
 │   ├── cachyos-gaming.nix       # CachyOS Zen4 kernel, Proton-CachyOS, game-performance wrapper
@@ -109,7 +110,7 @@ nixos-config/
     ├── MangoHud/                # MangoHud.conf (9070 XT + 7800X3D) & legacy MangoHud2.conf
     ├── fastfetch/               # config.jsonc (custom icons, live root birth-time OS age)
     ├── foot/                    # foot.ini (FiraCode Nerd Font 18, dark translucent Everblush)
-    ├── hypr/                    # hyprland.lua (Hyprland 0.55+ native Lua configuration)
+    ├── hypr/                    # hyprland.lua + monitors/{dp1.lua,hdmi.lua} (Hyprland 0.55+ native Lua & modular displays)
     ├── nvim/                    # Complete NvChad v2.5 Lua config & custom Everforest themes
     ├── rofi/                    # blush.rasi launcher, games.rasi grid, adi1090x themes/applets
     └── zsh/                     # p10k.zsh Powerlevel10k prompt configuration
@@ -163,28 +164,31 @@ This subsystem lets the **RX 9070 XT** mine at full hashrate while the **7800X3D
   * `amdgpu.sg_display=0 amdgpu.dcdebugmask=0x412` — Disables scatter/gather display and tunes Display Core debug flags to prevent 4K 240 Hz scanout glitches on the 7800X3D iGPU.
 
 ### Single-GPU Environment Contract (`~/.config/hypr/gpu-mode.env`)
-First boot seeds `AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu`. Mode toggles rewrite four variables:
+Every cold boot resets to **Mining Mode** regardless of the pre-shutdown mode (`hypr-launch` checks `$XDG_RUNTIME_DIR/hypr-boot-initialized`, which lives on RAM `tmpfs` and clears automatically on shutdown/reboot). Live switches rewrite all four GPU variables:
 
-| Variable | Gaming Mode (RX 9070 XT) | Mining Mode (7800X3D iGPU) | Purpose |
+| Variable | Gaming / VR Mode (RX 9070 XT) | Mining Mode (7800X3D iGPU) | Purpose |
 | :--- | :--- | :--- | :--- |
 | `AQ_DRM_DEVICES` | `/dev/dri/dgpu:/dev/dri/igpu` | `/dev/dri/igpu` | Selects the DRM device Hyprland/Aquamarine renders on |
-| `MESA_VK_DEVICE_SELECT` | *(unset / default dGPU)* | `1002:164e` | Sets the iGPU as Mesa's default Vulkan device |
-| `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE` | *(unset)* | `1` | Hides the RX 9070 XT from Vulkan clients without shell `!` quoting issues |
-| `DRI_PRIME` | *(unset)* | `pci-0000_13_00_0` | Forces OpenGL clients onto the iGPU |
+| `MESA_VK_DEVICE_SELECT` | `1002:7550` | `1002:164e` | Sets the active GPU as Mesa's default Vulkan device |
+| `MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE` | `1` | `1` | Hides the non-active GPU from Vulkan clients without shell `!` quoting issues |
+| `DRI_PRIME` | `pci-0000_03_00_0` | `pci-0000_13_00_0` | Forces OpenGL clients onto the active GPU |
 
 ### End-to-End Switch State Machine
-1. **Trigger:** `SUPER + CTRL + SHIFT + M` (`mine-mode`) or `SUPER + CTRL + SHIFT + G` (`game-mode`).
+1. **Triggers:** `SUPER + CTRL + SHIFT + M` (`mine-mode`), `SUPER + CTRL + SHIFT + G` (`game-mode`), or `SUPER + CTRL + SHIFT + V` (`vr`).
 2. **State Transition:**
-   * `mine-mode` writes iGPU exports to `gpu-mode.env`, kills `sunshine`, and touches `~/.cache/mining-mode-active` + `~/.cache/hypr-switch-pending`.
-   * `game-mode` stops `pearl-miner.service`, deletes `~/.cache/mining-mode-active`, writes dGPU exports to `gpu-mode.env`, and touches `~/.cache/hypr-switch-pending`.
+   * **`mine-mode`:** Writes iGPU exports to `gpu-mode.env`, kills `sunshine` and `wivrn-dashboard`, stops `wivrn`, removes `~/.cache/vr-mode-pending`, sets LACT profile to `mining` (case-insensitive lookup), and touches `~/.cache/mining-mode-active` + `~/.cache/hypr-switch-pending`.
+   * **`game-mode`:** Stops `pearl-miner.service`, clears `~/.cache/mining-mode-active` and `~/.cache/vr-mode-pending`, sets LACT profile to `gaming`, writes RX 9070 XT exports to `gpu-mode.env`, and touches `~/.cache/hypr-switch-pending`.
+   * **`vr`:**
+     * *Already in Gaming Mode:* Skips Hyprland restart, sets LACT profile to `vr`, ensures `wivrn` is started, and launches `wivrn-dashboard` + `steam`.
+     * *Currently in Mining Mode:* Runs the full `game-mode` transition, sets LACT profile to `vr`, touches `~/.cache/vr-mode-pending` + `~/.cache/hypr-switch-pending`, and restarts Hyprland on the RX 9070 XT.
 3. **Graceful Hyprland Exit:** Pulls the live `HYPRLAND_INSTANCE_SIGNATURE` from `systemctl --user show-environment` (safe inside `tmux`) and executes `hyprctl dispatch 'hl.dsp.exit()'`.
 4. **Resident Loop & Self-Upgrade (`hypr-launch`):**
-   * Seeing `~/.cache/hypr-switch-pending`, `hypr-launch` removes the marker, sleeps 1 s, and `exec`s `/run/current-system/sw/bin/hypr-launch` so rebuilt scripts activate without logging out.
-   * Each iteration unsets all four GPU variables, sources `gpu-mode.env`, propagates them to **D-Bus**, **`systemd --user`**, and any running **`tmux` server**, then starts Hyprland on the new GPU.
+   * On cold boot (`$XDG_RUNTIME_DIR/hypr-boot-initialized` absent), forces Mining Mode (`gpu-mode.env`, `mining-mode-active`, stops `wivrn`, applies LACT `mining` profile).
+   * Seeing `~/.cache/hypr-switch-pending`, removes the marker, sleeps 1 s, and `exec`s `/run/current-system/sw/bin/hypr-launch` with `HYPR_SWITCH_REEXEC=1` so rebuilt scripts activate without logging out or triggering the cold-boot reset.
+   * Each iteration clears stale systemd GPU vars, sources `gpu-mode.env`, propagates them to **D-Bus**, **`systemd --user`**, and **`tmux`**, stops or restarts `wivrn` based on mode, and starts Hyprland.
 5. **Post-Start Hooks (`hyprland.lua`):**
-   * `hl.on("hyprland.start", ...)` starts `pearl-miner` if `~/.cache/mining-mode-active` exists, or `sunshine` otherwise.
-   * Imports `HYPRLAND_INSTANCE_SIGNATURE`, `WAYLAND_DISPLAY`, `XDG_CURRENT_DESKTOP`, and GPU variables into `systemd --user` and refreshes surviving `tmux` sessions.
-
+   * Loads `dotfiles/hypr/monitors/dp1.lua` and `hdmi.lua`: disables `DP-1` in Mining Mode and disables `HDMI-A-2` in Gaming/VR Mode, routing primary workspaces (`1`–`5`, `13`) to the active output.
+   * `hl.on("hyprland.start", ...)` stops `wivrn` and starts `pearl-miner` in Mining Mode, or starts `sunshine` in Gaming Mode (and consumes `~/.cache/vr-mode-pending` to open `wivrn-dashboard` + `steam` after a Mining -> VR transition).
 ---
 
 ## 7. ROCm Compute, Mining & LACT GPU Tuning
@@ -195,6 +199,7 @@ First boot seeds `AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu`. Mode toggles rewr
 * **LACT & AMD Overdrive (`modules/mining-lact.nix` & `backups/lact-config.yaml`):**
   * Unlocks overdrive with `hardware.amdgpu.overdrive.ppfeaturemask = "0xfff7ffff"` (enables voltage/clock/power control while preserving **GFXOFF** for clean idling).
   * Enables `services.lact` without `services.lact.settings` so `/etc/lact/config.yaml` stays writable for live profile changes.
+  * **Automated LACT Profile Switching:** `hypr-launch`, `mine-mode`, `game-mode`, and `vr` invoke `lact cli profile set` (matched case-insensitively against `lact cli profile list`) to apply `mining`, `gaming`, or `vr` profiles automatically.
   * **RX 9070 XT (`1002:7550`, `0000:03:00.0`) Tunings in `backups/lact-config.yaml`:**
     * **Default / Gaming:** 374 W cap, `auto` performance level, 1360 MHz max memory clock, `-60 mV` voltage offset, Zero RPM on (40 C threshold).
     * **Mining Profile:** 300 W cap, `manual` performance level, `-350 MHz` core offset, `-80 mV` voltage offset, 1254 MHz max memory clock, `power_profile_mode_index: 5`, Zero RPM off, 60% static fan (acoustic limit 3650).
@@ -262,7 +267,7 @@ Written in Hyprland 0.55+'s native Lua API (`hl.*`):
   * Co-launches `wayvr --replace` and `lovr-playspace` (from `nixpkgs-xr`) via the `wivrn-overlays` wrapper with clean `trap` teardown on headset disconnect.
   * `android-tools` (`adb`) + passwordless udev rule for Pico headsets (`ATTR{idVendor}=="2d40"`, `MODE="0666"`, `TAG+="uaccess"`).
   * `lovr-redraw` hotkey (`SUPER + CTRL + SHIFT + P`) restarts `lovr-playspace` in edit mode.
-  * *Note:* Always switch to **Gaming Mode** (`game-mode`) before VR so WiVRn encodes on the RX 9070 XT.
+  * *Note:* Run `vr` (`SUPER + CTRL + SHIFT + V`) to enter VR Mode — it applies the LACT `vr` profile and launches WiVRn + Steam immediately if already in Gaming Mode, or transitions out of Mining Mode automatically first.
 
 ---
 

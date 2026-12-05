@@ -26,6 +26,10 @@
 
   xdg.configFile = {
     "hypr/hyprland.lua".source = ./dotfiles/hypr/hyprland.lua;
+    "hypr/monitors" = {
+      source = ./dotfiles/hypr/monitors;
+      recursive = true;
+    };
     "foot" = {
       source = ./dotfiles/foot;
       recursive = true;

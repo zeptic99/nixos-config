@@ -3,7 +3,7 @@
 let
   mkScript = name: extraPath: file:
     pkgs.writeShellScriptBin name ''
-      export PATH="${lib.makeBinPath extraPath}:$PATH"
+      export PATH="${lib.makeBinPath (extraPath ++ (with pkgs; [ gnugrep lact ]))}:$PATH"
       ${lib.removePrefix "#!/usr/bin/env bash\n" (builtins.readFile file)}
     '';
 
@@ -31,6 +31,17 @@ let
     systemd
     hyprland
   ]) ../scripts/game-mode.sh;
+
+  vr = mkScript "vr" (with pkgs; [
+    coreutils
+    gnugrep
+    gnused
+    lact
+    libnotify
+    procps
+    systemd
+    hyprland
+  ]) ../scripts/vr.sh;
 
   # Wayland session entry for SDDM / display managers
   hypr-dual-gpu-session = (pkgs.writeTextDir "share/wayland-sessions/hyprland-dual-gpu.desktop" ''
@@ -89,6 +100,7 @@ in
     hypr-launch
     mine-mode
     game-mode
+    vr
     tmux
     libnotify
     wl-clipboard

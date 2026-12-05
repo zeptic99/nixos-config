@@ -3,10 +3,23 @@ set -euo pipefail
 
 mkdir -p "$HOME/.config/hypr" "$HOME/.cache"
 
-command -v notify-send >/dev/null 2>&1 && \
-  notify-send "Gaming Mode (RX 9070 XT)" "Stopping pearl-miner & returning display to 9070 XT..." || true
+set_lact_profile() {
+  local want="$1"
+  local matched=""
+  if command -v lact >/dev/null 2>&1; then
+    matched="$(lact cli profile list 2>/dev/null | grep -i -x -- "$want" | head -n1 || true)"
+    if [ -n "$matched" ]; then
+      lact cli profile set "$matched" || true
+    else
+      lact cli profile set "$want" || true
+    fi
+  fi
+}
 
-rm -f "$HOME/.cache/mining-mode-active"
+command -v notify-send >/dev/null 2>&1 && \
+  notify-send "Gaming Mode (RX 9070 XT)" "Stopping pearl-miner, disabling HDMI & setting LACT gaming profile..." || true
+
+rm -f "$HOME/.cache/mining-mode-active" "$HOME/.cache/vr-mode-pending"
 systemctl --user stop pearl-miner || true
 
 for _ in {1..10}; do
@@ -14,8 +27,7 @@ for _ in {1..10}; do
   sleep 0.5
 done
 
-# Optional bonus (after basic toggle works):
-# lact cli profile set Default || true
+set_lact_profile "gaming"
 
 cat > "$HOME/.config/hypr/gpu-mode.env" <<'ENV'
 export AQ_DRM_DEVICES=/dev/dri/dgpu:/dev/dri/igpu
@@ -25,9 +37,6 @@ export DRI_PRIME="pci-0000_03_00_0"
 ENV
 
 touch "$HOME/.cache/hypr-switch-pending"
-
-# Optional bonus (after basic toggle works):
-# ddcutil setvcp 60 0x11 || true   # Switch 321URX to HDMI (dGPU) once HDMI 2.1 cable arrives
 
 LIVE_SIG="$(systemctl --user show-environment | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p' || true)"
 [ -n "$LIVE_SIG" ] && export HYPRLAND_INSTANCE_SIGNATURE="$LIVE_SIG"
