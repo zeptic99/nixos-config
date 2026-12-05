@@ -1,5 +1,18 @@
 { config, lib, pkgs, ... }:
 
+let
+  mkSpScript = name: src:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = [ pkgs.python3 pkgs.wl-clipboard ];
+      text = ''
+        exec python3 "${src}" "$@"
+      '';
+    };
+
+  sp-apply = mkSpScript "sp-apply" ../scripts/sp-apply.py;
+  sp-dump = mkSpScript "sp-dump" ../scripts/sp-dump.py;
+in
 {
   # Enable native Wayland rendering for Electron apps (Obsidian, Super Productivity) under Hyprland
   home.sessionVariables = {
@@ -7,6 +20,8 @@
   };
 
   home.packages = with pkgs; [
+    sp-apply
+    sp-dump
     obsidian
     super-productivity
     syncthing
