@@ -71,6 +71,7 @@ in
     neuralrack
     lsp-plugins
     calf
+    x42-plugins
 
     # PipeWire-JACK & Visual Patchbay
     pipewire.jack

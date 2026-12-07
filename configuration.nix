@@ -19,6 +19,7 @@
     ./modules/steam.nix
     ./modules/vr.nix
     ./modules/guitar.nix
+    ./modules/openrgb.nix
   ];
 
   # Bootloader setup
@@ -66,6 +67,7 @@
 
   # Core System Packages
   environment.systemPackages = with pkgs; [
+    mpv
     git
     wget
     python3
