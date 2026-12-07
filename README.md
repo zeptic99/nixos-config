@@ -1,6 +1,6 @@
 # ZeteonMK3 — Declarative NixOS Flake Configuration
 
-Complete system and user configuration for **ZeteonMK3**, an AMD dual-GPU (Ryzen 7 7800X3D iGPU + Radeon RX 9070 XT) NixOS workstation engineered for low-latency 4K 240 Hz gaming, OpenXR VR streaming, live zero-logout GPU compute/mining isolation, and keyboard-first development on Hyprland (Lua).
+Complete system and user configuration for **ZeteonMK3**, an AMD dual-GPU (Ryzen 7 7800X3D iGPU + Radeon RX 9070 XT) NixOS workstation engineered for low-latency 4K 240 Hz gaming, OpenXR VR streaming, live zero-logout GPU compute/mining isolation, creative work with Davinci Resolve, and keyboard-first development on Hyprland (Lua).
 
 ---
 
