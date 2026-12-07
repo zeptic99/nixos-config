@@ -70,6 +70,7 @@
     _7zz-rar
     unrar
     unzip
+    zip
     ouch
     zstd
     xz
