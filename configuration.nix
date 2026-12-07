@@ -17,6 +17,7 @@
     ./modules/kdeconnect.nix
     ./modules/steam.nix
     ./modules/vr.nix
+    ./modules/guitar.nix
   ];
 
   # Bootloader setup

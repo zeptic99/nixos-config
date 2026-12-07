@@ -214,6 +214,9 @@ hl.bind(mainMod .. " + Y", hl.dsp.exec_cmd("pkill mangoapp || mangoapp"))
 -- Uses CTRL+SHIFT so it doesn't collide with SUPER+SHIFT+G (move window to workspace 4)
 hl.bind(mainMod .. " + CTRL + SHIFT + M", hl.dsp.exec_cmd("mine-mode"))
 hl.bind(mainMod .. " + CTRL + SHIFT + G", hl.dsp.exec_cmd("game-mode"))
+
+-- Low-Latency Guitar Amp Sim Rig Toggle (64/48k PipeWire-JACK + REAPER/RigRoom)
+hl.bind(mainMod .. " + CTRL + SHIFT + A", hl.dsp.exec_cmd("guitar-rig"))
 hl.bind(mainMod .. " + CTRL + SHIFT + V", hl.dsp.exec_cmd("vr"))
 
 -- VR Playspace Redraw (restarts lovr-playspace immediately in edit mode)

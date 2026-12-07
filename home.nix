@@ -13,6 +13,7 @@
     ./modules/productivity-home.nix
     ./modules/steam-home.nix
     ./modules/discord-home.nix
+    ./modules/guitar-home.nix
   ];
 
   home.username = "zeptic";
