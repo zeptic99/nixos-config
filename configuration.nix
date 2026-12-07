@@ -67,6 +67,12 @@
 
   # Core System Packages
   environment.systemPackages = with pkgs; [
+    _7zz-rar
+    unrar
+    unzip
+    ouch
+    zstd
+    xz
     mpv
     git
     wget
