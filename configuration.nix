@@ -9,6 +9,7 @@
     ./lazyflakes.nix
     ./hardware-configuration.nix
     ./modules/arch-mount.nix
+    ./modules/truenas-mounts.nix
     ./modules/rocm.nix
     ./modules/mining-lact.nix
     ./modules/dual-gpu.nix
