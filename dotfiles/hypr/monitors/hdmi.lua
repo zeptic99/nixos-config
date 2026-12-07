@@ -3,7 +3,7 @@ return {
     output            = "HDMI-A-2",
     mode              = "3840x2160@60",
     position          = "auto",
-    scale             = 1.5,
+    scale             = 1,
     bitdepth          = 10,
     vrr               = 0,
     cm                = "srgb",

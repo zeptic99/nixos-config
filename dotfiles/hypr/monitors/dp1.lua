@@ -3,7 +3,7 @@ return {
     output            = "DP-1",
     mode              = "3840x2160@240",
     position          = "auto",
-    scale             = 1.5,
+    scale             = 1,
     bitdepth          = 10,
     vrr               = 1,
     cm                = "srgb",

@@ -30,7 +30,7 @@ local dp1_monitor = load_monitor(home .. "/.config/hypr/monitors/dp1.lua", {
     output            = "DP-1",
     mode              = "3840x2160@240",
     position          = "auto",
-    scale             = 1.5,
+    scale             = 1,
     bitdepth          = 10,
     vrr               = 1,
     cm                = "srgb",
@@ -43,7 +43,7 @@ local hdmi_monitor = load_monitor(home .. "/.config/hypr/monitors/hdmi.lua", {
     output            = "HDMI-A-2",
     mode              = "3840x2160@60",
     position          = "auto",
-    scale             = 1.5,
+    scale             = 1,
     bitdepth          = 10,
     vrr               = 0,
     cm                = "srgb",
@@ -65,7 +65,7 @@ hl.monitor({
     output            = "DP-4",
     mode              = "3840x2160@240",
     position          = "auto",
-    scale             = 1.5,
+    scale             = 1,
     bitdepth          = 10,
     vrr               = 0,
     cm                = "hdr",
@@ -102,7 +102,7 @@ hl.config({
 -- =============================================================================
 -- ENVIRONMENT VARIABLES
 -- =============================================================================
-hl.env("GDK_SCALE", 2)
+hl.env("GDK_SCALE", 1)
 hl.env("XCURSOR_THEME", "Fuchsia-Pop")
 hl.env("XCURSOR_SIZE", 48)
 hl.env("HYPRCURSOR_THEME", "Fuchsia-Pop")
