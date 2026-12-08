@@ -21,6 +21,7 @@ let
     pipewire.jack
     reaper
     rigroom
+      python3
   ]) ../scripts/guitar-rig.sh;
 
   hypertune-install = mkScript "hypertune-install" (with pkgs; [
