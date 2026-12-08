@@ -1,7 +1,7 @@
 { config, lib, pkgs, ... }:
 
 let
-  # 2026 Meta: Unified sesh + fzf + zoxide + fd fuzzy sessionizer popup
+  # Unified sesh + fzf + zoxide + fd fuzzy sessionizer popup
   tmux-sessionizer = pkgs.writeShellApplication {
     name = "tmux-sessionizer";
     runtimeInputs = with pkgs; [ sesh fzf zoxide fd tmux coreutils ];
@@ -58,7 +58,6 @@ in
     enable = true;
     shell = "${pkgs.zsh}/bin/zsh";
     terminal = "tmux-256color";
-    prefix = "C-a";
     baseIndex = 1;
     escapeTime = 0;
     historyLimit = 50000;
@@ -89,9 +88,9 @@ in
       # =========================================================================
       # TERMINAL, TRUECOLOR, CSI-U & IMAGE PASSTHROUGH (foot + Yazi + Neovim)
       # =========================================================================
-      set -as terminal-features ",xterm-256color:RGB,foot:RGB,extkeys"
-      set -g extended-keys on
-      set -g extended-keys-format csi-u
+      set -as terminal-features ",xterm-256color:RGB:extkeys,foot*:RGB:extkeys"
+      set -s extended-keys always
+      set -s extended-keys-format csi-u
       set -g allow-passthrough on
       set -g set-clipboard on
       set -g renumber-windows on
@@ -103,50 +102,62 @@ in
       set -ga update-environment " AQ_DRM_DEVICES MESA_VK_DEVICE_SELECT MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE DRI_PRIME HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY"
 
       # =========================================================================
-      # KEYBINDINGS (Primeagen + Modal Popups)
+      # PREFIXLESS KEYBINDINGS (Thumb Ctrl / Ctrl+Shift via CSI-u)
       # =========================================================================
+      set -g prefix None
       unbind C-b
-      bind C-a send-prefix
+      unbind C-a
 
-      # Reload config
-      bind r source-file ~/.config/tmux/tmux.conf \; display-message "tmux reloaded"
+      # Show all terminals (sessions/windows/panes) with live previews & fuzzy sesh popup
+      bind -n C-S-w choose-tree -Zw
+      bind -n C-S-f display-popup -E -w 75% -h 70% -T " sesh " "tmux-sessionizer"
+      bind -n C-Tab switch-client -l
+      bind -n C-S-m switch-client -t main
 
-      # Splits & Windows (inherit current directory)
-      unbind '"'
-      unbind %
-      bind v split-window -h -c "#{pane_current_path}"
-      bind s split-window -v -c "#{pane_current_path}"
-      bind c new-window -c "#{pane_current_path}"
-      bind x kill-pane
-      bind z resize-pane -Z
+      # Reload config & raw tmux command prompt
+      bind -n C-S-r source-file ~/.config/tmux/tmux.conf \; display-message "tmux reloaded"
+      bind -n C-:   command-prompt
 
-      # Home-row window traversal & pane resizing
-      bind -r H previous-window
-      bind -r L next-window
-      bind -r Left  resize-pane -L 4
-      bind -r Down  resize-pane -D 4
-      bind -r Up    resize-pane -U 4
-      bind -r Right resize-pane -R 4
+      # Splits & Windows (inherit current directory; keeps Ctrl+Shift+C/V free for foot)
+      bind -n C-S-d split-window -h -c "#{pane_current_path}"
+      bind -n C-S-s split-window -v -c "#{pane_current_path}"
+      bind -n C-S-t new-window -c "#{pane_current_path}"
+      bind -n C-S-x kill-pane
+      bind -n C-S-z resize-pane -Z
 
-      # Sessionizer, Harpoon-style Anchor & Last-Session Flip
-      bind f display-popup -E -w 75% -h 70% -T " sesh " "tmux-sessionizer"
-      bind Tab switch-client -l
-      bind 0 switch-client -t main
+      # Window traversal & direct 1..9 jump (keeps Alt+1..9 free for NvChad buffers)
+      bind -n C-S-h previous-window
+      bind -n C-S-l next-window
+      bind -n C-1 select-window -t 1
+      bind -n C-2 select-window -t 2
+      bind -n C-3 select-window -t 3
+      bind -n C-4 select-window -t 4
+      bind -n C-5 select-window -t 5
+      bind -n C-6 select-window -t 6
+      bind -n C-7 select-window -t 7
+      bind -n C-8 select-window -t 8
+      bind -n C-9 select-window -t 9
 
-      # Floating TUI Popups (85% modal overlays)
-      bind g display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " lazygit " "lazygit"
-      bind y display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " yazi " "yazi"
-      bind p display-popup -E -w 80% -h 75% -d "#{pane_current_path}" -T " scratch " "zsh"
+      # Pane resizing (keeps Ctrl+Up free for yazi.nvim)
+      bind -n C-S-Left  resize-pane -L 4
+      bind -n C-S-Down  resize-pane -D 4
+      bind -n C-S-Up    resize-pane -U 4
+      bind -n C-S-Right resize-pane -R 4
 
-      # Vi Copy Mode -> Wayland Clipboard (wl-copy)
-      bind Space copy-mode
+      # Floating TUI Popups
+      bind -n C-S-g display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " lazygit " "lazygit"
+      bind -n C-S-y display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " yazi " "yazi"
+      bind -n C-S-p display-popup -E -w 80% -h 75% -d "#{pane_current_path}" -T " scratch " "zsh"
+
+      # Vi Copy Mode -> Wayland Clipboard (keeps Ctrl+Space free for NvChad completion)
+      bind -n C-S-Space copy-mode
       bind -T copy-mode-vi v send-keys -X begin-selection
       bind -T copy-mode-vi C-v send-keys -X rectangle-toggle
       bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel "wl-copy"
       bind -T copy-mode-vi MouseDragEnd1Pane send-keys -X copy-pipe-and-cancel "wl-copy"
 
       # =========================================================================
-      # LUKE MANDEL / EVERBLUSH TRANSPARENT STATUS BAR
+      # EVERBLUSH TRANSPARENT STATUS BAR
       # =========================================================================
       set -g status-position top
       set -g status-justify left
@@ -154,8 +165,8 @@ in
       set -g status-left-length 40
       set -g status-right-length 60
 
-      # Session pill turns yellow when Prefix (Ctrl+a) is active, red in copy-mode
-      set -g status-left "#{?client_prefix,#[bg=#e5c76b#,fg=#141b1e#,bold]  #S ,#{?pane_in_mode,#[bg=#e57474#,fg=#141b1e#,bold] 󰆏 COPY ,#[bg=#67b0e8#,fg=#141b1e#,bold]  #S }}#[bg=default] "
+      # Session pill turns red in copy-mode
+      set -g status-left "#{?pane_in_mode,#[bg=#e57474#,fg=#141b1e#,bold] 󰆏 COPY ,#[bg=#67b0e8#,fg=#141b1e#,bold]  #S }#[bg=default] "
 
       # Minimal window tabs
       set -g window-status-separator " "
