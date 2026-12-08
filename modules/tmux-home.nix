@@ -86,10 +86,12 @@ in
 
     extraConfig = ''
       # =========================================================================
-      # TERMINAL, TRUECOLOR, CSI-U & IMAGE PASSTHROUGH (foot + Yazi + Neovim)
+      # TERMINAL, TRUECOLOR, EXTKEYS & IMAGE PASSTHROUGH (foot + Yazi + Neovim)
       # =========================================================================
-      set -as terminal-features ",xterm-256color:RGB:extkeys,foot*:RGB:extkeys"
-      set -s extended-keys always
+      # Separate entries (no leading comma) so tmux matches foot's xterm-256color
+      set -as terminal-features 'xterm-256color:RGB:extkeys'
+      set -as terminal-features 'foot*:RGB:extkeys'
+      set -s extended-keys on
       set -s extended-keys-format csi-u
       set -g allow-passthrough on
       set -g set-clipboard on
@@ -102,31 +104,44 @@ in
       set -ga update-environment " AQ_DRM_DEVICES MESA_VK_DEVICE_SELECT MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE DRI_PRIME HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY"
 
       # =========================================================================
-      # PREFIXLESS KEYBINDINGS (Thumb Ctrl / Ctrl+Shift via CSI-u)
+      # PREFIXLESS KEYBINDINGS (Thumb Ctrl / Ctrl+Shift via modifyOtherKeys=2)
       # =========================================================================
       set -g prefix None
       unbind C-b
       unbind C-a
 
       # Show all terminals (sessions/windows/panes) with live previews & fuzzy sesh popup
+      # Bind both uppercase (foot modifyOtherKeys=2) and lowercase (CSI-u) forms
+      bind -n C-S-W choose-tree -Zw
       bind -n C-S-w choose-tree -Zw
+      bind -n C-S-F display-popup -E -w 75% -h 70% -T " sesh " "tmux-sessionizer"
       bind -n C-S-f display-popup -E -w 75% -h 70% -T " sesh " "tmux-sessionizer"
-      bind -n C-Tab switch-client -l
+      bind -n C-Tab if-shell -F '#{client_last_session}' 'switch-client -l' 'switch-client -n'
+      bind -n C-S-M switch-client -t main
       bind -n C-S-m switch-client -t main
 
       # Reload config & raw tmux command prompt
+      bind -n C-S-R source-file ~/.config/tmux/tmux.conf \; display-message "tmux reloaded"
       bind -n C-S-r source-file ~/.config/tmux/tmux.conf \; display-message "tmux reloaded"
+      bind -n C-S-: command-prompt
       bind -n C-:   command-prompt
 
       # Splits & Windows (inherit current directory; keeps Ctrl+Shift+C/V free for foot)
+      bind -n C-S-D split-window -h -c "#{pane_current_path}"
       bind -n C-S-d split-window -h -c "#{pane_current_path}"
+      bind -n C-S-S split-window -v -c "#{pane_current_path}"
       bind -n C-S-s split-window -v -c "#{pane_current_path}"
+      bind -n C-S-T new-window -c "#{pane_current_path}"
       bind -n C-S-t new-window -c "#{pane_current_path}"
+      bind -n C-S-X kill-pane
       bind -n C-S-x kill-pane
+      bind -n C-S-Z resize-pane -Z
       bind -n C-S-z resize-pane -Z
 
       # Window traversal & direct 1..9 jump (keeps Alt+1..9 free for NvChad buffers)
+      bind -n C-S-H previous-window
       bind -n C-S-h previous-window
+      bind -n C-S-L next-window
       bind -n C-S-l next-window
       bind -n C-1 select-window -t 1
       bind -n C-2 select-window -t 2
@@ -145,8 +160,11 @@ in
       bind -n C-S-Right resize-pane -R 4
 
       # Floating TUI Popups
+      bind -n C-S-G display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " lazygit " "lazygit"
       bind -n C-S-g display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " lazygit " "lazygit"
+      bind -n C-S-Y display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " yazi " "yazi"
       bind -n C-S-y display-popup -E -w 88% -h 88% -d "#{pane_current_path}" -T " yazi " "yazi"
+      bind -n C-S-P display-popup -E -w 80% -h 75% -d "#{pane_current_path}" -T " scratch " "zsh"
       bind -n C-S-p display-popup -E -w 80% -h 75% -d "#{pane_current_path}" -T " scratch " "zsh"
 
       # Vi Copy Mode -> Wayland Clipboard (keeps Ctrl+Space free for NvChad completion)
