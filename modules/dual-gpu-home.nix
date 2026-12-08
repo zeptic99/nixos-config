@@ -96,29 +96,12 @@ in
         fi
       '')
       ''
-        # Vi mode
-        bindkey -v
-        export KEYTIMEOUT=1
+        # Regular (Emacs) mode (explicit so EDITOR=nvim does not auto-enable vi mode)
+        bindkey -e
 
         # Include hidden files in completion
         _comp_options+=(globdots)
 
-        # Change cursor shape for different vi modes
-        function zle-keymap-select {
-          if [[ ''${KEYMAP} == vicmd ]] || [[ $1 = 'block' ]]; then
-            echo -ne '\e[1 q'
-          elif [[ ''${KEYMAP} == main ]] || [[ ''${KEYMAP} == viins ]] || [[ -z "$KEYMAP" ]] || [[ $1 = 'beam' ]]; then
-            echo -ne '\e[5 q'
-          fi
-        }
-        zle -N zle-keymap-select
-        zle-line-init() {
-          zle -K viins
-          echo -ne "\e[5 q"
-        }
-        zle -N zle-line-init
-        echo -ne '\e[5 q'
-        preexec() { echo -ne '\e[5 q'; }
 
         # Edit line in vim with Ctrl-V
         autoload -Uz edit-command-line
@@ -154,7 +137,7 @@ in
           zle accept-line
         }
         zle -N last_if_empty
-        bindkey -M viins '^M' last_if_empty
+        bindkey '^M' last_if_empty
 
         # Dual-GPU & persistent tmux environment hooks
         [ -f "$HOME/.config/hypr/gpu-mode.env" ] && source "$HOME/.config/hypr/gpu-mode.env"

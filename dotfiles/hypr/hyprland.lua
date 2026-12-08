@@ -203,6 +203,19 @@ hl.bind(mainMod .. " + V",         hl.dsp.window.float())
 hl.bind(mainMod .. " + SHIFT + A", hl.dsp.window.pin())
 hl.bind(mainMod .. " + X",         hl.dsp.window.fullscreen({ "fullscreen", "toggle", "focused" }))
 
+-- Window Focus Navigation (Vim-style)
+hl.bind(mainMod .. " + H", hl.dsp.focus({ direction = "left" }))
+hl.bind(mainMod .. " + J", hl.dsp.focus({ direction = "down" }))
+hl.bind(mainMod .. " + K", hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + L", hl.dsp.focus({ direction = "right" }))
+
+-- Window Resizing (Vim-style, repeating while held)
+local resize_step = 60
+hl.bind(mainMod .. " + SHIFT + H", hl.dsp.window.resize({ x = -resize_step, y = 0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + J", hl.dsp.window.resize({ x = 0, y = resize_step, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + K", hl.dsp.window.resize({ x = 0, y = -resize_step, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.window.resize({ x = resize_step, y = 0, relative = true }), { repeating = true })
+
 -- Applications & Menus
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("foot"))
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("rofi -show drun -theme blush"))
