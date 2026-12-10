@@ -228,7 +228,7 @@ let
                 else:
                     emerg_clear_since = None
 
-            if exceeds(cpu, gpu, th["panic"]):
+            if exceeds(cpu, gpu, th["panic"]) or override == "PANIC":
                 next_state = "PANIC"
                 up_since = down_since = None
             elif emerg_active:
@@ -351,7 +351,7 @@ let
         sudo rm -f "$OVR"
         echo "Mode set to AUTO (4-state automatic control)"
         ;;
-      silent|work|perf|emerg)
+      silent|work|perf|emerg|panic)
         sudo mkdir -p "$(dirname "$OVR")"
         echo "''${1^^}" | sudo tee "$OVR" >/dev/null
         echo "Pinned static state to ''${1^^} (thermal failsafes remain active)"
@@ -406,7 +406,7 @@ let
         echo "Probe finished; restarting zeteon-fancontrol."
         ;;
       *)
-        echo "Usage: fanctl {status|auto|silent|work|perf|emerg|probe}"
+        echo "Usage: fanctl {status|auto|silent|work|perf|emerg|panic|probe}"
         exit 1
         ;;
     esac
