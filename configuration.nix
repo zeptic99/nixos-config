@@ -15,6 +15,7 @@
     ./modules/dual-gpu.nix
     ./modules/fonts.nix
     ./modules/cachyos-gaming.nix
+    ./modules/fancontrol.nix
     ./modules/kdeconnect.nix
     ./modules/steam.nix
     ./modules/vr.nix
