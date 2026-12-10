@@ -15,7 +15,7 @@ let
 
   # Calculated 3-state static PWM percentages (maintains +16%..+22% positive pressure)
   states = {
-    SILENT = { front_fd12 = 28; side_ub36r = 22; top_ft12 = 15; exhaust_fd14 = 36; };
+    SILENT = { front_fd12 = 26; side_ub36r = 22; top_ft12 = 15; exhaust_fd14 = 36; };
     WORK   = { front_fd12 = 40; side_ub36r = 32; top_ft12 = 42; exhaust_fd14 = 60; };
     PERF   = { front_fd12 = 58; side_ub36r = 46; top_ft12 = 67; exhaust_fd14 = 94; };
     PANIC  = { front_fd12 = 100; side_ub36r = 100; top_ft12 = 100; exhaust_fd14 = 100; };
