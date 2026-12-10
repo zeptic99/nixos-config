@@ -15,6 +15,7 @@
     ./modules/discord-home.nix
     ./modules/guitar-home.nix
     ./modules/re-home.nix
+    ./modules/monitoring-home.nix
   ];
 
   home.username = "zeptic";
