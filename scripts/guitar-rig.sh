@@ -186,8 +186,115 @@ cleanup_if_idle() {
   fi
 }
 
+
+# --- BEGIN REAPER AUTO-ROUTE ---
+ALC4080_NODE="alsa_output.usb-Generic_USB_Audio-00.pro-output-0"
+
+unlink_port() {
+  local port="$1"
+  local cur="" line peer
+  while IFS= read -r line; do
+    case "$line" in
+      *"|-> "*)
+        if [ "$cur" = "$port" ]; then
+          peer="${line#*|-> }"
+          pw-link -d "$port" "$peer" 2>/dev/null || true
+        fi
+        ;;
+      *"|<- "*)
+        if [ "$cur" = "$port" ]; then
+          peer="${line#*|<- }"
+          pw-link -d "$peer" "$port" 2>/dev/null || true
+        fi
+        ;;
+      *)
+        cur="$line"
+        ;;
+    esac
+  done < <(pw-link -l 2>/dev/null || true)
+}
+
+route_reaper() {
+  local reaper_pid="$1"
+  local log="${XDG_RUNTIME_DIR:-/tmp}/guitar-rig-route.log"
+  (
+    set +euo pipefail
+    shopt -s nocasematch
+    exec >"$log" 2>&1
+    echo "=== route_reaper started (pid=$reaper_pid) ==="
+
+    local i delay outs ins port
+    local motu_in0="" motu_in1="" alc_out0="" alc_out1=""
+
+    # Wait up to 30s for REAPER's JACK ports to register
+    for i in $(seq 1 120); do
+      outs="$(pw-link -o 2>/dev/null)"
+      ins="$(pw-link -i 2>/dev/null)"
+      if [[ "$outs" == *"REAPER:out1"* && "$outs" == *"REAPER:out2"* && "$ins" == *"REAPER:in1"* && "$ins" == *"REAPER:in2"* ]]; then
+        echo "REAPER ports detected at tick $i"
+        break
+      fi
+      if [ "$i" -gt 20 ] && ! kill -0 "$reaper_pid" 2>/dev/null && ! pgrep -i reaper >/dev/null 2>&1; then
+        echo "REAPER exited before ports appeared"
+        exit 0
+      fi
+      sleep 0.25
+    done
+
+    # Patch twice (after 0.4s and +1.0s) so links hold even if plugins finish loading late
+    for delay in 0.4 1.0; do
+      sleep "$delay"
+      outs="$(pw-link -o 2>/dev/null)"
+      ins="$(pw-link -i 2>/dev/null)"
+
+      motu_in0=""
+      motu_in1=""
+      while IFS= read -r port; do
+        case "$port" in
+          *:capture_AUX0)
+            if [[ "$port" == *motu* || "$port" == *"m series"* || "$port" == *m_series* || "$port" == *m-series* || "$port" == *_m2* ]]; then
+              motu_in0="$port"
+            fi
+            ;;
+          *:capture_AUX1)
+            if [[ "$port" == *motu* || "$port" == *"m series"* || "$port" == *m_series* || "$port" == *m-series* || "$port" == *_m2* ]]; then
+              motu_in1="$port"
+            fi
+            ;;
+        esac
+      done <<< "$outs"
+
+      alc_out0="${ALC4080_NODE}:playback_AUX0"
+      alc_out1="${ALC4080_NODE}:playback_AUX1"
+      while IFS= read -r port; do
+        case "$port" in
+          "${ALC4080_NODE}:playback_AUX0"|"USB Audio Pro:playback_AUX0") alc_out0="$port" ;;
+          "${ALC4080_NODE}:playback_AUX1"|"USB Audio Pro:playback_AUX1") alc_out1="$port" ;;
+        esac
+      done <<< "$ins"
+
+      if [ "$delay" = "0.4" ]; then
+        unlink_port "REAPER:in1"
+        unlink_port "REAPER:in2"
+        unlink_port "REAPER:out1"
+        unlink_port "REAPER:out2"
+      fi
+
+      echo "MOTU -> REAPER: [$motu_in0 -> REAPER:in1], [$motu_in1 -> REAPER:in2]"
+      [ -n "$motu_in0" ] && pw-link "$motu_in0" "REAPER:in1" || true
+      [ -n "$motu_in1" ] && pw-link "$motu_in1" "REAPER:in2" || true
+
+      echo "REAPER -> ALC4080: [REAPER:out1 -> $alc_out0], [REAPER:out2 -> $alc_out1]"
+      pw-link "REAPER:out1" "$alc_out0" || true
+      pw-link "REAPER:out2" "$alc_out1" || true
+    done
+  ) </dev/null &
+}
+# --- END REAPER AUTO-ROUTE ---
+
 case "$HOST" in
   reaper)
+    route_reaper "$$"
     notify "Launching REAPER at ${QUANTUM}/${RATE} & patching MOTU M2 -> ${OUT_MODE}..."
     trap cleanup_if_idle EXIT
     pw-jack reaper &
