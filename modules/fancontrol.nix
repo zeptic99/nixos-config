@@ -2,9 +2,8 @@
 
 let
   # =========================================================================
-  # 1. HEADER MAPPING (Run `sudo fanctl probe` after first rebuild to verify!)
-  #    Map each fan group to its nct6687 pwmN index (1..8).
-  #    DO NOT include your ASUS LC-360 pump header here.
+  # 1. HEADER MAPPING (Verified via fanctl probe & 0% shutoff test)
+  #    DO NOT include pwm2 (ASUS LC-360 Pump Fan) here.
   # =========================================================================
   pwmMap = {
     front_fd12   = 7; # SYS_FAN5 (3x DeepCool FD12 Front Intake)
@@ -13,11 +12,12 @@ let
     exhaust_fd14 = 4; # SYS_FAN2 (1x DeepCool FD14 Exhaust)
   };
 
-  # Calculated 3-state static PWM percentages (maintains +16%..+22% positive pressure)
+  # Calibrated 4-state static PWM percentages + all-100% PANIC failsafe
   states = {
-    SILENT = { front_fd12 = 26; side_ub36r = 22; top_ft12 = 15; exhaust_fd14 = 36; };
-    WORK   = { front_fd12 = 40; side_ub36r = 32; top_ft12 = 42; exhaust_fd14 = 60; };
-    PERF   = { front_fd12 = 58; side_ub36r = 46; top_ft12 = 67; exhaust_fd14 = 94; };
+    SILENT = { front_fd12 = 26; side_ub36r = 22; top_ft12 = 15;  exhaust_fd14 = 36; };
+    WORK   = { front_fd12 = 40; side_ub36r = 32; top_ft12 = 42;  exhaust_fd14 = 60; };
+    PERF   = { front_fd12 = 50; side_ub36r = 40; top_ft12 = 55;  exhaust_fd14 = 80; };
+    EMERG  = { front_fd12 = 50; side_ub36r = 40; top_ft12 = 100; exhaust_fd14 = 80; };
     PANIC  = { front_fd12 = 100; side_ub36r = 100; top_ft12 = 100; exhaust_fd14 = 100; };
   };
 
@@ -28,19 +28,23 @@ let
     overrideFile = "/run/zeteon-fancontrol/override";
     stateFile = "/run/zeteon-fancontrol/state.json";
     pollSec = 1.0;
-    upDwellSec = 5.0;    # Ignores brief 1-2s 7800X3D boost spikes
-    downDwellSec = 30.0; # Prevents hunting/oscillation after load drops
+    upDwellSec = 5.0;         # Ignores brief 1-2s 7800X3D boost spikes
+    downDwellSec = 30.0;      # Prevents hunting/oscillation after load drops
+    emergDownDwellSec = 15.0; # Hold FT12 100% until CPU stays <= 74C for 15s
     thresholds = {
       # SILENT -> WORK
-      work_up   = { cpu = 65.0; gpu_edge = 52.0; gpu_hot = 62.0; gpu_mem = 64.0; gpu_watts = 65.0; };
+      work_up    = { cpu = 65.0; gpu_edge = 52.0; gpu_hot = 62.0; gpu_mem = 64.0; gpu_watts = 65.0; };
       # WORK -> SILENT (must be below ALL for downDwellSec)
-      work_down = { cpu = 56.0; gpu_edge = 45.0; gpu_hot = 54.0; gpu_mem = 56.0; gpu_watts = 45.0; };
+      work_down  = { cpu = 56.0; gpu_edge = 45.0; gpu_hot = 54.0; gpu_mem = 56.0; gpu_watts = 45.0; };
       # WORK -> PERF (or instant when miningMarker exists)
-      perf_up   = { cpu = 78.0; gpu_edge = 64.0; gpu_hot = 76.0; gpu_mem = 76.0; gpu_watts = 180.0; };
+      perf_up    = { cpu = 74.0; gpu_edge = 64.0; gpu_hot = 76.0; gpu_mem = 76.0; gpu_watts = 180.0; };
       # PERF -> WORK (must be below ALL for downDwellSec and not mining)
-      perf_down = { cpu = 70.0; gpu_edge = 56.0; gpu_hot = 66.0; gpu_mem = 68.0; gpu_watts = 140.0; };
-      # Emergency Failsafe
-      panic     = { cpu = 92.0; gpu_edge = 88.0; gpu_hot = 98.0; gpu_mem = 98.0; };
+      perf_down  = { cpu = 66.0; gpu_edge = 56.0; gpu_hot = 66.0; gpu_mem = 68.0; gpu_watts = 140.0; };
+      # CPU Emergency (instant FT12 100% at >= 80C; clears <= 74C for emergDownDwellSec)
+      emerg_up   = { cpu = 80.0; };
+      emerg_down = { cpu = 74.0; };
+      # Full-System Emergency Failsafe
+      panic      = { cpu = 92.0; gpu_edge = 88.0; gpu_hot = 98.0; gpu_mem = 98.0; };
     };
   });
 
@@ -198,6 +202,8 @@ let
         state = "SILENT"
         up_since = None
         down_since = None
+        emerg_active = False
+        emerg_clear_since = None
         th = CFG["thresholds"]
 
         while RUNNING:
@@ -210,10 +216,25 @@ let
             if override:
                 override = override.upper()
 
+            if cpu >= th["emerg_up"]["cpu"]:
+                emerg_active = True
+                emerg_clear_since = None
+            elif emerg_active:
+                if cpu <= th["emerg_down"]["cpu"]:
+                    emerg_clear_since = emerg_clear_since or now
+                    if now - emerg_clear_since >= CFG["emergDownDwellSec"]:
+                        emerg_active = False
+                        emerg_clear_since = None
+                else:
+                    emerg_clear_since = None
+
             if exceeds(cpu, gpu, th["panic"]):
                 next_state = "PANIC"
                 up_since = down_since = None
-            elif override in ("SILENT", "WORK", "PERF"):
+            elif emerg_active:
+                next_state = "EMERG"
+                up_since = down_since = None
+            elif override in ("SILENT", "WORK", "PERF", "EMERG"):
                 next_state = override
                 up_since = down_since = None
             elif mining:
@@ -221,9 +242,13 @@ let
                 up_since = down_since = None
             else:
                 next_state = state
-                if state == "PANIC":
-                    if not exceeds(cpu, gpu, th["perf_up"]):
+                if state in ("PANIC", "EMERG"):
+                    if exceeds(cpu, gpu, th["perf_up"]):
                         next_state = "PERF"
+                    elif exceeds(cpu, gpu, th["work_up"]):
+                        next_state = "WORK"
+                    else:
+                        next_state = "SILENT"
                 elif state == "SILENT":
                     if exceeds(cpu, gpu, th["perf_up"]):
                         up_since = up_since or now
@@ -270,7 +295,6 @@ let
 
             apply_state(NCT_DIR, state)
 
-            # Write live telemetry for `fanctl status`
             fans = {}
             for p in sorted(glob.glob(os.path.join(NCT_DIR, "fan*_input"))):
                 bn = os.path.basename(p).replace("_input", "")
@@ -325,12 +349,12 @@ let
         ;;
       auto)
         sudo rm -f "$OVR"
-        echo "Mode set to AUTO (3-state automatic control)"
+        echo "Mode set to AUTO (4-state automatic control)"
         ;;
-      silent|work|perf)
+      silent|work|perf|emerg)
         sudo mkdir -p "$(dirname "$OVR")"
         echo "''${1^^}" | sudo tee "$OVR" >/dev/null
-        echo "Pinned static state to ''${1^^} (failsafe remains active)"
+        echo "Pinned static state to ''${1^^} (thermal failsafes remain active)"
         ;;
       probe)
         echo "=== Probing nct6687 headers ==="
@@ -382,7 +406,7 @@ let
         echo "Probe finished; restarting zeteon-fancontrol."
         ;;
       *)
-        echo "Usage: fanctl {status|auto|silent|work|perf|probe}"
+        echo "Usage: fanctl {status|auto|silent|work|perf|emerg|probe}"
         exit 1
         ;;
     esac
@@ -400,7 +424,7 @@ in
   ];
 
   systemd.services.zeteon-fancontrol = {
-    description = "ZeteonMK3 3-State Static Fan Controller";
+    description = "ZeteonMK3 4-State Static Fan Controller";
     wantedBy = [ "multi-user.target" ];
     after = [ "systemd-modules-load.service" ];
     serviceConfig = {
