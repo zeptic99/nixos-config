@@ -9,7 +9,7 @@ set -euo pipefail
 #   guitar-rig off        -> force stop & restore PipeWire quantum/rate
 #
 # Output target:
-#   GUITAR_OUT_MODE=speakers  -> USB Audio Speakers (playback_FL / playback_FR) [current default]
+#   GUITAR_OUT_MODE=speakers  -> USB Audio Speakers (playback_AUX0 / playback_AUX1) [current default]
 #   GUITAR_OUT_MODE=motu      -> M Series Pro / MOTU M2 (playback_AUX0 / playback_AUX1)
 HOST="${1:-${GUITAR_HOST:-reaper}}"
 OUT_MODE="${GUITAR_OUT_MODE:-speakers}"
@@ -43,7 +43,7 @@ if out_mode == "motu":
     out_l, out_r = "playback_AUX0", "playback_AUX1"
 else:
     out_node_re = r"USB Audio Speakers|Generic_USB_Audio.*Speaker"
-    out_l, out_r = "playback_FL", "playback_FR"
+    out_l, out_r = "playback_AUX0", "playback_AUX1"
 
 desired_specs = [
     (in_node_re,  "capture_AUX0", r"^REAPER$", "in1"),

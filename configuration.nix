@@ -21,6 +21,7 @@
     ./modules/vr.nix
     ./modules/guitar.nix
     ./modules/openrgb.nix
+    ./modules/audio-routing.nix
   ];
 
   # Bootloader setup
