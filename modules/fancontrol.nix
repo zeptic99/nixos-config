@@ -7,17 +7,17 @@ let
   #    DO NOT include your ASUS LC-360 pump header here.
   # =========================================================================
   pwmMap = {
-    front_fd12   = 3; # e.g., SYS_FAN1 (3x DeepCool FD12 Front Intake)
-    side_ub36r   = 4; # e.g., SYS_FAN2 (Thermalright TL-UB36R Side Intake)
-    top_ft12     = 1; # e.g., CPU_FAN1 (3x DeepCool FT12 on ASUS LC-360)
-    exhaust_fd14 = 5; # e.g., SYS_FAN3 (1x DeepCool FD14 Exhaust)
+    front_fd12   = 7; # SYS_FAN5 (3x DeepCool FD12 Front Intake)
+    side_ub36r   = 6; # SYS_FAN4 (Thermalright TL-UB36R Side Intake)
+    top_ft12     = 1; # CPU_FAN1 (3x DeepCool FT12 on ASUS LC-360)
+    exhaust_fd14 = 4; # SYS_FAN2 (1x DeepCool FD14 Exhaust)
   };
 
   # Calculated 3-state static PWM percentages (maintains +16%..+22% positive pressure)
   states = {
-    SILENT = { front_fd12 = 25; side_ub36r = 22; top_ft12 = 25; exhaust_fd14 = 35; };
-    WORK   = { front_fd12 = 42; side_ub36r = 36; top_ft12 = 45; exhaust_fd14 = 60; };
-    PERF   = { front_fd12 = 65; side_ub36r = 55; top_ft12 = 72; exhaust_fd14 = 90; };
+    SILENT = { front_fd12 = 25; side_ub36r = 22; top_ft12 = 15; exhaust_fd14 = 36; };
+    WORK   = { front_fd12 = 40; side_ub36r = 32; top_ft12 = 42; exhaust_fd14 = 60; };
+    PERF   = { front_fd12 = 58; side_ub36r = 46; top_ft12 = 67; exhaust_fd14 = 88; };
     PANIC  = { front_fd12 = 100; side_ub36r = 100; top_ft12 = 100; exhaust_fd14 = 100; };
   };
 
