@@ -1,93 +1,145 @@
 { config, lib, pkgs, ... }:
 
 let
-  xPkg = new: old: if pkgs ? ${new} then pkgs.${new} else pkgs.xorg.${old};
+  xPkg = new: old:
+    if pkgs ? ${new} then pkgs.${new}
+    else if pkgs ? xorg && pkgs.xorg ? ${old} then pkgs.xorg.${old}
+    else null;
+
+  optionalPkg = name: if pkgs ? ${name} then pkgs.${name} else null;
+
+  # Include bin, lib, and dev outputs so headers, .pc files, and helper binaries land in /usr
+  withAllOutputs = list:
+    lib.concatMap (p: lib.unique [ p (lib.getBin p) (lib.getLib p) (lib.getDev p) ])
+      (lib.filter (p: p != null) list);
+
+  mesaPython = pkgs.python3.withPackages (ps: with ps; [
+    mako
+    pyyaml
+    packaging
+    setuptools
+  ]);
 
   pengvin-env = pkgs.buildFHSEnv {
     name = "pengvin-env";
 
-    targetPkgs = pkgs: with pkgs; [
-      # Toolchain required by install.sh & cargo build
-      rustup
-      gcc
-      clang
-      lld
-      binutils
-      gnumake
-      cmake
-      ninja
-      pkg-config
-      python3
-      git
-      curl
-      wget
-      unzip
-      gnutar
-      xz
-      zstd
-      jq
-      which
-      file
-      patchelf
+    targetPkgs = pkgs:
+      [ mesaPython ]
+      ++ (with pkgs; [
+        rustup
+        gcc
+        clang
+        lld
+        binutils
+        gnumake
+        cmake
+        ninja
+        meson
+        pkg-config
+        flex
+        bison
+        git
+        curl
+        wget
+        unzip
+        gnutar
+        xz
+        jq
+        which
+        file
+        patchelf
+        patch
+        diffutils
+        gawk
+        gnused
+        gnugrep
+        findutils
+        xdg-utils
+        stdenv.cc.cc.lib
+      ])
+      ++ withAllOutputs [
+        # Shaders, SPIR-V & LLVM
+        pkgs.glslang
+        pkgs.spirv-tools
+        pkgs.spirv-headers
+        pkgs.llvm
 
-      # Graphics, Wayland/X11 GUI, Vulkan & system libraries
-      vulkan-loader
-      vulkan-headers
-      vulkan-tools
-      libGL
-      libdrm
-      stdenv.cc.cc.lib
-      openssl
-      (lib.getDev openssl)
-      zlib
-      (lib.getDev zlib)
-      wayland
-      (lib.getDev wayland)
-      libxkbcommon
-      (lib.getDev libxkbcommon)
+        # DRM, Vulkan, Wayland & core system dev libs
+        pkgs.libdrm
+        pkgs.vulkan-loader
+        pkgs.vulkan-headers
+        pkgs.vulkan-tools
+        pkgs.wayland
+        pkgs.wayland-protocols
+        pkgs.wayland-scanner
+        pkgs.libGL
+        pkgs.libglvnd
+        pkgs.expat
+        pkgs.elfutils
+        pkgs.openssl
+        pkgs.zlib
+        pkgs.zstd
+        pkgs.libunwind
+        (optionalPkg "libdisplay-info")
+
+        # X11 / XCB stack & transitive pkg-config protocols
+        (xPkg "xorgproto" "xorgproto")
+        (xPkg "xcb-proto" "xcbproto")
+        (xPkg "libxcb" "libxcb")
+        (xPkg "libx11" "libX11")
+        (xPkg "libxext" "libXext")
+        (xPkg "libxfixes" "libXfixes")
+        (xPkg "libxrandr" "libXrandr")
+        (xPkg "libxrender" "libXrender")
+        (xPkg "libxshmfence" "libxshmfence")
+        (xPkg "libxdamage" "libXdamage")
+        (xPkg "libxxf86vm" "libXxf86vm")
+        (xPkg "libxau" "libXau")
+        (xPkg "libxdmcp" "libXdmcp")
+        (xPkg "libxcursor" "libXcursor")
+        (xPkg "libxi" "libXi")
+
+        # GUI, audio & desktop runtime deps
+        pkgs.libxkbcommon
+        pkgs.fontconfig
+        pkgs.freetype
+        pkgs.gtk3
+        pkgs.glib
+        pkgs.dbus
+        pkgs.alsa-lib
+        pkgs.pipewire
+        pkgs.udev
+      ];
+
+    multiPkgs = pkgs: lib.filter (p: p != null) [
+      pkgs.vulkan-loader
+      pkgs.libGL
+      pkgs.stdenv.cc.cc.lib
+      pkgs.zlib
+      pkgs.zstd
+      pkgs.openssl
+      pkgs.libdrm
+      pkgs.expat
+      pkgs.elfutils
+      pkgs.wayland
       (xPkg "libx11" "libX11")
-      (xPkg "libxcursor" "libXcursor")
-      (xPkg "libxi" "libXi")
-      (xPkg "libxrandr" "libXrandr")
       (xPkg "libxcb" "libxcb")
-      fontconfig
-      freetype
-      gtk3
-      glib
-      dbus
-      (lib.getDev dbus)
-      alsa-lib
-      (lib.getDev alsa-lib)
-      pipewire
-      udev
-      (lib.getDev udev)
-      xdg-utils
-    ];
-
-    multiPkgs = pkgs: with pkgs; [
-      vulkan-loader
-      libGL
-      stdenv.cc.cc.lib
-      zlib
-      openssl
-      libdrm
-      wayland
-      (xPkg "libx11" "libX11")
-      alsa-lib
-      pipewire
+      (xPkg "libxshmfence" "libxshmfence")
+      (xPkg "libxrandr" "libXrandr")
+      pkgs.alsa-lib
+      pkgs.pipewire
     ];
 
     profile = ''
       export RUSTUP_HOME="$HOME/.rustup"
       export CARGO_HOME="$HOME/.cargo"
       export PATH="$CARGO_HOME/bin:$PATH"
-      export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig"
+      export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/lib64/pkgconfig:/usr/share/pkgconfig"
     '';
 
     runScript = "bash";
   };
 
-  # Wrapper so `pengvin` (and its .desktop entry) runs inside the FHS namespace
   pengvin-wrapper = pkgs.writeShellScriptBin "pengvin" ''
     exec ${pengvin-env}/bin/pengvin-env -c \
       'exec "''${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/current/pengvin" "$@"' \
