@@ -22,6 +22,7 @@
     ./modules/guitar.nix
     ./modules/openrgb.nix
     ./modules/audio-routing.nix
+    ./modules/pengvin.nix
   ];
 
   # Bootloader setup
