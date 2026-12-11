@@ -1,6 +1,8 @@
 { config, lib, pkgs, ... }:
 
 let
+  mako-renderer = pkgs.callPackage ../pkgs/mako-renderer.nix { };
+
   xPkg = new: old:
     if pkgs ? ${new} then pkgs.${new}
     else if pkgs ? xorg && pkgs.xorg ? ${old} then pkgs.xorg.${old}
@@ -24,7 +26,7 @@ let
     name = "pengvin-env";
 
     targetPkgs = pkgs:
-      [ mesaPython ]
+      [ mesaPython mako-renderer ]
       ++ (with pkgs; [
         rustup
         gcc
@@ -145,10 +147,24 @@ let
       'exec "''${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/current/pengvin" "$@"' \
       pengvin "$@"
   '';
+
+  # Launches PengVIn inside pengvin-env wrapped by MAKO Renderer (using [profile.mako] by default)
+  pengvin-mako = pkgs.writeShellScriptBin "pengvin-mako" ''
+    exec ${pengvin-env}/bin/pengvin-env -c '
+      set -euo pipefail
+      PENGVIN_BIN="''${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/current/pengvin"
+      if [ "$#" -eq 0 ]; then
+        exec mako-launch "$PENGVIN_BIN" run --profile mako
+      else
+        exec mako-launch "$PENGVIN_BIN" "$@"
+      fi
+    ' pengvin-mako "$@"
+  '';
 in
 {
   environment.systemPackages = [
     pengvin-env
     pengvin-wrapper
+    pengvin-mako
   ];
 }

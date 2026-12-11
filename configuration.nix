@@ -23,6 +23,7 @@
     ./modules/openrgb.nix
     ./modules/audio-routing.nix
     ./modules/pengvin.nix
+    ./modules/mako.nix
   ];
 
   # Bootloader setup
