@@ -74,7 +74,6 @@ stdenv.mkDerivation rec {
     pkgs.dbus
     pkgs.openssl
     pkgs.udev
-    (optionalPkg pkgs "vkd3d")
     (xPkg pkgs "libx11" "libX11")
     (xPkg pkgs "libxcb" "libxcb")
     (xPkg pkgs "libxext" "libXext")
@@ -89,7 +88,6 @@ stdenv.mkDerivation rec {
     pkgsi686Linux.wayland
     pkgsi686Linux.zlib
     pkgsi686Linux.zstd
-    (optionalPkg pkgsi686Linux "vkd3d")
     (xPkg pkgsi686Linux "libx11" "libX11")
     (xPkg pkgsi686Linux "libxcb" "libxcb")
     (xPkg pkgsi686Linux "libxext" "libXext")
