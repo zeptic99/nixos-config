@@ -56,6 +56,7 @@ in
             "media.class" = "Audio/Sink";
             "audio.position" = [ "FL" "FR" ];
             "priority.session" = 1500;
+            "state.restore-props" = true;
           };
           "playback.props" = {
             "node.name" = "playback.desktop_apps_sink";
@@ -64,6 +65,9 @@ in
             "stream.dont-remix" = true;
             "node.passive" = true;
             "node.dont-fallback" = true;
+            # Keep loopback alive on cold boot / USB reset until pro-output-0 appears
+            "node.linger" = true;
+            "node.dont-reconnect" = false;
           };
         };
       }
