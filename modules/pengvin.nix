@@ -150,15 +150,17 @@ let
       pengvin "$@"
   '';
 
-  # Launches PengVIn inside pengvin-env wrapped by MAKO Renderer (using [profile.mako] by default)
+  # Launches `pengvin run` inside pengvin-env wrapped with MAKO Renderer (leaves PengVIn config untouched)
   pengvin-mako = pkgs.writeShellScriptBin "pengvin-mako" ''
     exec ${pengvin-env}/bin/pengvin-env -c '
       set -euo pipefail
       PENGVIN_BIN="''${XDG_DATA_HOME:-$HOME/.local/share}/PengVIn/current/pengvin"
       if [ "$#" -eq 0 ]; then
-        exec mako-launch "$PENGVIN_BIN" run --profile mako
-      else
+        exec mako-launch "$PENGVIN_BIN" run
+      elif [ "$1" = "run" ]; then
         exec mako-launch "$PENGVIN_BIN" "$@"
+      else
+        exec mako-launch "$PENGVIN_BIN" run "$@"
       fi
     ' pengvin-mako "$@"
   '';
