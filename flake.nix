@@ -2,6 +2,10 @@
   description = "My First NixOS Flake";
 
   inputs = {
+    space-penguin = {
+      url = "github:PlepperGuy/space-penguin";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Do not set inputs.nixpkgs.follows so nix-community.cachix.org binary cache hits
     nixpkgs-xr.url = "github:nix-community/nixpkgs-xr";
     lazyflakes = {
@@ -30,6 +34,7 @@
         system = "x86_64-linux";
         modules = [
           
+          { _module.args.space-penguin = inputs.space-penguin; }
           { _module.args.nixpkgs-xr = inputs.nixpkgs-xr; }
           ({ pkgs, ... }: { environment.systemPackages = [ inputs.lazyflakes.packages.${pkgs.stdenv.hostPlatform.system}.default ]; })
 {

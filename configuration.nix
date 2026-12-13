@@ -24,6 +24,7 @@
     ./modules/audio-routing.nix
     ./modules/pengvin.nix
     ./modules/mako.nix
+    ./modules/space-penguin.nix
   ];
 
   # Bootloader setup

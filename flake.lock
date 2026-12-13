@@ -254,7 +254,28 @@
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-xr": "nixpkgs-xr",
+        "space-penguin": "space-penguin",
         "zen-browser": "zen-browser"
+      }
+    },
+    "space-penguin": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796946491,
+        "narHash": "sha256-3rqmQquSXGJ3lQ9HbSVT6j6AJEmMegKKZY8OB1jmkhE=",
+        "owner": "PlepperGuy",
+        "repo": "space-penguin",
+        "rev": "9063f2f2b26b211b1048ba37380ec7ade96f0ba9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "PlepperGuy",
+        "repo": "space-penguin",
+        "type": "github"
       }
     },
     "systems": {
