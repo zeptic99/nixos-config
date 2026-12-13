@@ -20,6 +20,7 @@ let
     pyyaml
     packaging
     setuptools
+    numpy
   ]);
 
   pengvin-env = pkgs.buildFHSEnv {
