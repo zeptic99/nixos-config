@@ -41,6 +41,8 @@ let
         flex
         bison
         git
+        radicle-node
+        openssh
         curl
         wget
         unzip
@@ -166,5 +168,6 @@ in
     pengvin-env
     pengvin-wrapper
     pengvin-mako
+    pkgs.radicle-node
   ];
 }
