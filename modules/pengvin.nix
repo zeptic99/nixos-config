@@ -166,6 +166,10 @@ let
   '';
 in
 {
+  nixpkgs.config.permittedInsecurePackages = [
+    "radicle-node-1.10.3"
+  ];
+
   environment.systemPackages = [
     pengvin-env
     pengvin-wrapper
