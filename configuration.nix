@@ -25,6 +25,7 @@
     ./modules/pengvin.nix
     ./modules/mako.nix
     ./modules/space-penguin.nix
+    ./modules/nix-update.nix
   ];
 
   # Bootloader setup
