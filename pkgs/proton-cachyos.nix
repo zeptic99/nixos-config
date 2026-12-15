@@ -5,11 +5,11 @@
 
 stdenvNoCC.mkDerivation {
   pname = "proton-cachyos";
-  version = "11.0-20261015-slr";
+  version = "11.0-20261203-slr";
 
   src = fetchurl {
-    url = "https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-11.0-20261015-slr/proton-cachyos-11.0-20261015-slr-x86_64_v3.tar.xz";
-    hash = "sha256-TxJb19LHJNx9LQVTykLxjGcCKmAG6GKf5/eNFgqevfs=";
+    url = "https://github.com/CachyOS/proton-cachyos/releases/download/cachyos-11.0-20261203-slr/proton-cachyos-11.0-20261203-slr-x86_64_v3.tar.xz";
+    hash = "sha256-81GiyylbgexgKtoL9WND2oI8Sb2FYsloA2L3BY7okuI=";
   };
 
   outputs = [ "out" "steamcompattool" ];

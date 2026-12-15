@@ -5,15 +5,15 @@
 }:
 
 let
-  version = "100.90";
+  version = "100.97";
 
   bzminer-unwrapped = stdenvNoCC.mkDerivation {
     pname = "bzminer-unwrapped";
     inherit version;
 
     src = fetchurl {
-      url = "https://github.com/bzminer/bzminer/releases/download/v${version}/bzminer_v${version}_linux.tar.gz";
-      hash = "sha256-qWHeOzZoHZ+x4Bs0NvsNBKOHldtGmN+hOTqozfOSPFk=";
+      url = "https://github.com/bzminer/bzminer/releases/download/v100.97/bzminer_v100.97_linux.tar.gz";
+      hash = "sha256-R9RP1kQS7OBVAoSC5smOhdOPclfZBAPJei9qHylXIA4=";
     };
 
     dontConfigure = true;
