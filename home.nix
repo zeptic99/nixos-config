@@ -16,6 +16,7 @@
     ./modules/guitar-home.nix
     ./modules/re-home.nix
     ./modules/monitoring-home.nix
+    ./modules/theme-home.nix
   ];
 
   home.username = "zeptic";

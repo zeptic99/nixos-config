@@ -51,6 +51,8 @@
   nixpkgs.config.allowUnfree = true;
 
   # Hyprland Window Manager
+  programs.dconf.enable = true;
+
   programs.hyprland = {
     enable = true;
     xwayland.enable = true;
