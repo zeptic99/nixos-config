@@ -96,7 +96,15 @@ let
 
     def find_dgpu_hwmon(pci_addr):
         matches = sorted(glob.glob(f"/sys/bus/pci/devices/{pci_addr}/hwmon/hwmon*"))
-        return matches[0] if matches else None
+        if matches:
+            return matches[0]
+        for hw in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+            if read_text(os.path.join(hw, "name")) != "amdgpu":
+                continue
+            dev_id = (read_text(os.path.join(hw, "device", "device")) or "").lower()
+            if dev_id == "0x7550":
+                return hw
+        return None
 
 
     def read_cpu_temp(k10_dir):
@@ -208,8 +216,21 @@ let
 
         while RUNNING:
             now = time.monotonic()
+            if not k10_dir or not os.path.isdir(k10_dir):
+                k10_dir = find_hwmon_by_name("k10temp")
+            if not gpu_dir or not os.path.isdir(gpu_dir):
+                new_gpu = find_dgpu_hwmon(CFG["dgpuPci"])
+                if new_gpu != gpu_dir:
+                    gpu_dir = new_gpu
+                    log(f"GPU hwmon updated: {gpu_dir}")
             cpu = read_cpu_temp(k10_dir)
             gpu = read_gpu_metrics(gpu_dir)
+            if gpu_dir and all(v == 0.0 for v in gpu.values()):
+                new_gpu = find_dgpu_hwmon(CFG["dgpuPci"])
+                if new_gpu and new_gpu != gpu_dir:
+                    gpu_dir = new_gpu
+                    log(f"GPU hwmon re-bound: {gpu_dir}")
+                    gpu = read_gpu_metrics(gpu_dir)
             mining = os.path.exists(CFG["miningMarker"])
 
             override = read_text(CFG["overrideFile"])
