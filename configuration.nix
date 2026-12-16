@@ -26,6 +26,7 @@
     ./modules/mako.nix
     ./modules/space-penguin.nix
     ./modules/nix-update.nix
+    ./modules/guitar-tabs.nix
   ];
 
   # Bootloader setup
