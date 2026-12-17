@@ -23,11 +23,17 @@ let
     numpy
   ]);
 
+  # Isolated MinGW-w64 C compiler for PengVIn's FSR Multi-Frame Generation shim
+  mingw-gcc = pkgs.writeShellScriptBin "x86_64-w64-mingw32-gcc" ''
+    export NIX_HARDENING_ENABLE=""
+    exec ${pkgs.pkgsCross.mingwW64.stdenv.cc}/bin/x86_64-w64-mingw32-gcc "$@"
+  '';
+
   pengvin-env = pkgs.buildFHSEnv {
     name = "pengvin-env";
 
     targetPkgs = pkgs:
-      [ mesaPython mako-renderer ]
+      [ mesaPython mako-renderer mingw-gcc ]
       ++ (with pkgs; [
         rustup
         gcc
@@ -44,7 +50,6 @@ let
         git
         radicle-node
         openssh
-        curl
         wget
         unzip
         gnutar
@@ -82,6 +87,7 @@ let
         pkgs.expat
         pkgs.elfutils
         pkgs.openssl
+        pkgs.curl
         pkgs.zlib
         pkgs.zstd
         pkgs.libunwind
