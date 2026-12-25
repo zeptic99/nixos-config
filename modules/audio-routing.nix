@@ -4,7 +4,15 @@ let
   # Realtek ALC4080 on MSI MPG B650 EDGE WIFI
   alc4080UsbId = "0db0:422d";
   alc4080Card = "alsa_card.usb-Generic_USB_Audio-00";
-  alc4080Target = "alsa_output.usb-Generic_USB_Audio-00.pro-output-0";
+  alc4080MainsTarget = "alsa_output.usb-Generic_USB_Audio-00.pro-output-0";
+  alc4080SubTarget = "alsa_output.usb-Generic_USB_Audio-00.pro-output-1";
+
+  # 2.1 Crossover parameters (4th-order Linkwitz-Riley = two cascaded Q=0.70710678 biquads)
+  crossoverHz = 100.0;
+  subsonicHz = 28.0;
+  lr4StageQ = 0.70710678;
+  # Sub level trim (0.5 = unity mono sum of L+R; adjust e.g. 0.7 for +3 dB or 0.35 for -3 dB)
+  subChannelGain = 0.5;
 
   alc4080Unmute = pkgs.writeShellApplication {
     name = "alc4080-unmute";
@@ -43,10 +51,30 @@ in
     alc4080Unmute
   ];
 
-  # 1. Virtual stereo sink for desktop apps -> ALC4080 rear stereo (AUX0/AUX1)
-  #    Leaves AUX2-AUX7 untouched for future multichannel routing.
+  # 1. Virtual routing graph:
+  #    Desktop Apps (Stereo) -> 2.1 Crossover Input
+  #      -> Mains HPF (100 Hz LR4)       -> ALC4080 pro-output-0 (AUX0/AUX1)
+  #      -> Sub Bandpass (28-100 Hz LR4) -> ALC4080 pro-output-1 (AUX0/AUX1)
   services.pipewire.extraConfig.pipewire."99-desktop-virtual-sink" = {
+    "context.objects" = [
+      {
+        factory = "adapter";
+        args = {
+          "factory.name" = "support.null-audio-sink";
+          "node.name" = "crossover_bus";
+          "node.description" = "2.1 Crossover Input";
+          "media.class" = "Audio/Sink";
+          "audio.position" = [ "FL" "FR" ];
+          "priority.session" = 100;
+          "monitor.channel-volumes" = true;
+          "monitor.passthrough" = true;
+          "object.linger" = true;
+        };
+      }
+    ];
+
     "context.modules" = [
+      # Default virtual stereo sink for desktop apps (untouched for apps & wpctl volume)
       {
         name = "libpipewire-module-loopback";
         args = {
@@ -60,12 +88,159 @@ in
           };
           "playback.props" = {
             "node.name" = "playback.desktop_apps_sink";
-            "audio.position" = [ "AUX0" "AUX1" ];
-            "target.object" = alc4080Target;
+            "audio.position" = [ "FL" "FR" ];
+            "target.object" = "crossover_bus";
             "stream.dont-remix" = true;
             "node.passive" = true;
             "node.dont-fallback" = true;
-            # Keep loopback alive on cold boot / USB reset until pro-output-0 appears
+            "node.linger" = true;
+            "node.dont-reconnect" = false;
+          };
+        };
+      }
+
+      # Mains branch: Stereo 4th-order Linkwitz-Riley HPF @ 100 Hz -> USB Audio Pro AUX0/AUX1
+      {
+        name = "libpipewire-module-filter-chain";
+        args = {
+          "node.description" = "2.1 Crossover (Mains HPF 100Hz LR4)";
+          "media.name" = "2.1 Crossover (Mains HPF 100Hz LR4)";
+          "filter.graph" = {
+            nodes = [
+              {
+                type = "builtin";
+                name = "hp_l1";
+                label = "bq_highpass";
+                control = { "Freq" = crossoverHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "hp_l2";
+                label = "bq_highpass";
+                control = { "Freq" = crossoverHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "hp_r1";
+                label = "bq_highpass";
+                control = { "Freq" = crossoverHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "hp_r2";
+                label = "bq_highpass";
+                control = { "Freq" = crossoverHz; "Q" = lr4StageQ; };
+              }
+            ];
+            links = [
+              { output = "hp_l1:Out"; input = "hp_l2:In"; }
+              { output = "hp_r1:Out"; input = "hp_r2:In"; }
+            ];
+            inputs = [ "hp_l1:In" "hp_r1:In" ];
+            outputs = [ "hp_l2:Out" "hp_r2:Out" ];
+          };
+          "capture.props" = {
+            "node.name" = "capture.crossover_mains_hpf";
+            "audio.position" = [ "FL" "FR" ];
+            "target.object" = "crossover_bus";
+            "stream.capture.sink" = true;
+            "stream.dont-remix" = true;
+            "node.passive" = "follow";
+            "node.dont-fallback" = true;
+            "node.linger" = true;
+            "node.dont-reconnect" = false;
+          };
+          "playback.props" = {
+            "node.name" = "playback.crossover_mains_hpf";
+            "audio.position" = [ "AUX0" "AUX1" ];
+            "target.object" = alc4080MainsTarget;
+            "stream.dont-remix" = true;
+            "node.passive" = true;
+            "node.dont-fallback" = true;
+            "node.linger" = true;
+            "node.dont-reconnect" = false;
+          };
+        };
+      }
+
+      # Sub branch: Mono sum -> 28 Hz LR4 Subsonic HPF -> 100 Hz LR4 LPF -> USB Audio Pro 1 AUX0/AUX1
+      {
+        name = "libpipewire-module-filter-chain";
+        args = {
+          "node.description" = "2.1 Crossover (Sub 28-100Hz LR4)";
+          "media.name" = "2.1 Crossover (Sub 28-100Hz LR4)";
+          "filter.graph" = {
+            nodes = [
+              {
+                type = "builtin";
+                name = "sub_sum";
+                label = "mixer";
+                control = { "Gain 1" = subChannelGain; "Gain 2" = subChannelGain; };
+              }
+              {
+                type = "builtin";
+                name = "sub_hp1";
+                label = "bq_highpass";
+                control = { "Freq" = subsonicHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "sub_hp2";
+                label = "bq_highpass";
+                control = { "Freq" = subsonicHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "sub_lp1";
+                label = "bq_lowpass";
+                control = { "Freq" = crossoverHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "sub_lp2";
+                label = "bq_lowpass";
+                control = { "Freq" = crossoverHz; "Q" = lr4StageQ; };
+              }
+              {
+                type = "builtin";
+                name = "sub_out_l";
+                label = "copy";
+              }
+              {
+                type = "builtin";
+                name = "sub_out_r";
+                label = "copy";
+              }
+            ];
+            links = [
+              { output = "sub_sum:Out"; input = "sub_hp1:In"; }
+              { output = "sub_hp1:Out"; input = "sub_hp2:In"; }
+              { output = "sub_hp2:Out"; input = "sub_lp1:In"; }
+              { output = "sub_lp1:Out"; input = "sub_lp2:In"; }
+              { output = "sub_lp2:Out"; input = "sub_out_l:In"; }
+              { output = "sub_lp2:Out"; input = "sub_out_r:In"; }
+            ];
+            inputs = [ "sub_sum:In 1" "sub_sum:In 2" ];
+            outputs = [ "sub_out_l:Out" "sub_out_r:Out" ];
+          };
+          "capture.props" = {
+            "node.name" = "capture.crossover_sub_bandpass";
+            "audio.position" = [ "FL" "FR" ];
+            "target.object" = "crossover_bus";
+            "stream.capture.sink" = true;
+            "stream.dont-remix" = true;
+            "node.passive" = "follow";
+            "node.dont-fallback" = true;
+            "node.linger" = true;
+            "node.dont-reconnect" = false;
+          };
+          "playback.props" = {
+            "node.name" = "playback.crossover_sub_bandpass";
+            "audio.position" = [ "AUX0" "AUX1" ];
+            "target.object" = alc4080SubTarget;
+            "stream.dont-remix" = true;
+            "node.passive" = true;
+            "node.dont-fallback" = true;
             "node.linger" = true;
             "node.dont-reconnect" = false;
           };
