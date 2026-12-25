@@ -22,6 +22,7 @@
     ./modules/guitar.nix
     ./modules/openrgb.nix
     ./modules/audio-routing.nix
+    ./modules/carla.nix
     ./modules/pengvin.nix
     ./modules/mako.nix
     ./modules/space-penguin.nix
